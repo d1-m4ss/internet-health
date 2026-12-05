@@ -10,6 +10,7 @@ import (
 	"github.com/d1-m4ss/internet-health/internal/config"
 	"github.com/d1-m4ss/internet-health/internal/health"
 	"github.com/d1-m4ss/internet-health/internal/logbuf"
+	"github.com/d1-m4ss/internet-health/internal/store"
 	"github.com/d1-m4ss/internet-health/internal/version"
 	"github.com/d1-m4ss/internet-health/internal/web"
 )
@@ -21,6 +22,7 @@ type Deps struct {
 	Logs    *logbuf.Buffer
 	Gateway func() string
 	Now     func() time.Time
+	Store   *store.Store
 }
 
 // JSON writes v like Flask's jsonify (compact, keys sorted for maps, newline at the end).

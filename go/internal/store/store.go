@@ -20,12 +20,19 @@ type Store struct {
 	W, R *sql.DB
 }
 
+// dsn builds a file: URI; the path is escaped so that '?', '#' and '%' in DB_PATH name the same file Python opens.
 func dsn(path string, pragmas ...string) string {
 	q := url.Values{}
 	for _, p := range pragmas {
 		q.Add("_pragma", p)
 	}
-	return "file:" + path + "?" + q.Encode()
+	u := url.URL{Scheme: "file", Opaque: escapePath(path), RawQuery: q.Encode()}
+	return u.String()
+}
+
+func escapePath(p string) string {
+	r := strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23")
+	return r.Replace(p)
 }
 
 // Open creates the folder, switches the file to WAL, creates or upgrades the schema and opens both pools.
@@ -60,6 +67,9 @@ func Open(path string) (*Store, error) {
 	}
 	return s, nil
 }
+
+// DB is the reader pool (for code that only reads).
+func (s *Store) DB() *sql.DB { return s.R }
 
 // Close closes both pools.
 func (s *Store) Close() error {

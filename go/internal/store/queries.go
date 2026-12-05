@@ -137,7 +137,11 @@ func (s *Store) FetchDNSForTimestamps(tsList []int64) (map[int64]map[string]*flo
 			}
 			out[ts][ip] = fp(lat)
 		}
+		err = rows.Err()
 		rows.Close()
+		if err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }

@@ -47,14 +47,12 @@ func TestOpenPythonFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	want := map[string]int{"measurements": 60, "dns_measurements": 240, "speedtests": 3}
+	want := map[string]int{"measurements": 60, "dns_measurements": 240, "speedtests": 3, "np_targets": 0, "np_state": 0,
+		"np_events": 0, "np_notifications": 0, "np_speedtest_extra": 0, "np_flap": 0, "np_outages": 0}
 	for table, n := range want {
 		if got := count(t, s.R, table); got != n {
 			t.Fatalf("%s: %d rows, want %d", table, got, n)
 		}
-	}
-	for _, table := range []string{"np_targets", "np_state", "np_events", "np_notifications", "np_speedtest_extra", "np_flap", "np_outages"} {
-		count(t, s.R, table) // exists
 	}
 	cols, _ := s.columns("np_notifications")
 	cols2, _ := s.columns("np_targets")
@@ -222,5 +220,66 @@ func TestBackupIntegrity(t *testing.T) {
 	}
 	if s.Bytes() == 0 {
 		t.Fatal("size")
+	}
+}
+
+// DB_PATH may contain characters that are special in a URI; Go must open the same file Python opens.
+func TestOddPathsOpenTheNamedFile(t *testing.T) {
+	for _, name := range []string{"a#b.sqlite", "a?b.sqlite", "a%20b.sqlite", "a b.sqlite"} {
+		path := filepath.Join(t.TempDir(), name)
+		s, err := Open(path)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		s.InsertMeasurement(Measurement{TS: 1, Score: f(1)})
+		var mode string
+		s.W.QueryRow("PRAGMA journal_mode").Scan(&mode)
+		var sync int
+		s.W.QueryRow("PRAGMA synchronous").Scan(&sync)
+		s.Close()
+		if _, err := os.Stat(path); err != nil || mode != "wal" || sync != 1 {
+			t.Fatalf("%s: stat %v mode %s synchronous %d", name, err, mode, sync)
+		}
+	}
+}
+
+func TestPragmasOnEveryReaderConnection(t *testing.T) {
+	s := open(t)
+	var conns []*sql.Conn
+	for i := 0; i < 4; i++ {
+		c, err := s.R.Conn(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		conns = append(conns, c)
+		var sync, busy, ro int
+		c.QueryRowContext(t.Context(), "PRAGMA synchronous").Scan(&sync)
+		c.QueryRowContext(t.Context(), "PRAGMA busy_timeout").Scan(&busy)
+		c.QueryRowContext(t.Context(), "PRAGMA query_only").Scan(&ro)
+		if sync != 1 || busy != 30000 || ro != 1 {
+			t.Fatalf("reader %d: synchronous %d busy_timeout %d query_only %d", i, sync, busy, ro)
+		}
+		if _, err := c.ExecContext(t.Context(), "INSERT INTO measurements(ts) VALUES (1)"); err == nil {
+			t.Fatal("a reader must not write")
+		}
+	}
+	for _, c := range conns {
+		c.Close()
+	}
+}
+
+func TestOldSpeedtestsTableGetsTheNewColumns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.sqlite")
+	raw, _ := sql.Open("sqlite", "file:"+path)
+	raw.Exec("CREATE TABLE speedtests (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, ping_ms REAL, download_mbps REAL, upload_mbps REAL, server_name TEXT, server_host TEXT, server_country TEXT); INSERT INTO speedtests(ts, download_mbps) VALUES (5, 100)")
+	raw.Close()
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	st, err := s.FetchLatestSpeedtest()
+	if err != nil || st == nil || st.TS != 5 || *st.DownMbps != 100 || st.ServerID != nil || st.Backend != nil {
+		t.Fatalf("%+v %v", st, err)
 	}
 }

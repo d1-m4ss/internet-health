@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -13,7 +14,9 @@ import (
 	"github.com/d1-m4ss/internet-health/internal/config"
 	"github.com/d1-m4ss/internet-health/internal/health"
 	"github.com/d1-m4ss/internet-health/internal/logbuf"
+	"github.com/d1-m4ss/internet-health/internal/monitor"
 	"github.com/d1-m4ss/internet-health/internal/probe"
+	"github.com/d1-m4ss/internet-health/internal/store"
 )
 
 func main() {
@@ -64,7 +67,25 @@ func serve(cfg config.Config) {
 			now = func() time.Time { return time.Unix(ts, 0) }
 		}
 	}
-	h := api.New(api.Deps{Config: cfg, Health: health.New(now()), Logs: buf, Gateway: probe.DefaultGateway, Now: now})
+	st, err := store.Open(cfg.DBPath)
+	if err != nil {
+		logger.Error("cannot open the database " + cfg.DBPath + ": " + err.Error())
+		os.Exit(1)
+	}
+	logger.Info("Database: SQLite (DB_PATH=" + cfg.DBPath + ")")
+	hs := health.New(now())
+	if os.Getenv("NETPROBE_TEST_MODE") != "1" { // the contract and scenario tests run without any background work
+		th := probe.Thresholds{Loss: cfg.ThresholdLoss, Latency: cfg.ThresholdLatency, Jitter: cfg.ThresholdJitter, DNS: cfg.ThresholdDNS}
+		cycle := &monitor.Cycle{Cfg: cfg, Pinger: probe.ICMP{T: th}, Resolver: probe.DNSClient{}, Clock: probe.SystemClock{}, Store: st, Health: hs}
+		gw := probe.DefaultGateway()
+		if gw != "" {
+			logger.Info("Detected default gateway inside container: " + gw)
+		} else {
+			logger.Warn("No default gateway detected via ip route")
+		}
+		go cycle.Loop(context.Background(), gw, nil)
+	}
+	h := api.New(api.Deps{Config: cfg, Health: hs, Logs: buf, Gateway: probe.DefaultGateway, Now: now, Store: st})
 	srv := &http.Server{Addr: fmt.Sprintf("0.0.0.0:%d", cfg.WebPort), Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	if err := srv.ListenAndServe(); err != nil {
 		logger.Error("server stopped: " + err.Error())
