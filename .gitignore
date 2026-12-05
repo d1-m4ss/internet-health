@@ -21,3 +21,7 @@ backups/
 .notify-token-*
 .alert-settings-*
 dist/
+
+# Go port: copy of src/index.html embedded into the binary (make sync-web)
+go/internal/web/index.html
+go/bin/
