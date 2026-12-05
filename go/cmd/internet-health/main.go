@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/d1-m4ss/internet-health/internal/api"
@@ -57,7 +58,13 @@ func serve(cfg config.Config) {
 		logger.Warn(w)
 	}
 	logger.Info(fmt.Sprintf("Internet Health starting with PROBE_INTERVAL=%ds, PING_COUNT=%d", cfg.ProbeInterval, cfg.PingCount))
-	h := api.New(api.Deps{Config: cfg, Health: health.New(time.Now()), Logs: buf, Gateway: probe.DefaultGateway})
+	now := time.Now
+	if v := os.Getenv("NETPROBE_FAKE_NOW"); v != "" && os.Getenv("NETPROBE_TEST_MODE") == "1" {
+		if ts, err := strconv.ParseInt(v, 10, 64); err == nil {
+			now = func() time.Time { return time.Unix(ts, 0) }
+		}
+	}
+	h := api.New(api.Deps{Config: cfg, Health: health.New(now()), Logs: buf, Gateway: probe.DefaultGateway, Now: now})
 	srv := &http.Server{Addr: fmt.Sprintf("0.0.0.0:%d", cfg.WebPort), Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	if err := srv.ListenAndServe(); err != nil {
 		logger.Error("server stopped: " + err.Error())
