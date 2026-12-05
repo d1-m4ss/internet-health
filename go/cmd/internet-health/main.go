@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/d1-m4ss/internet-health/internal/logbuf"
 	"github.com/d1-m4ss/internet-health/internal/monitor"
 	"github.com/d1-m4ss/internet-health/internal/probe"
+	"github.com/d1-m4ss/internet-health/internal/settings"
 	"github.com/d1-m4ss/internet-health/internal/store"
 )
 
@@ -77,8 +79,17 @@ func serve(cfg config.Config) {
 	hs := health.New(now())
 	if os.Getenv("NETPROBE_TEST_MODE") != "1" { // the contract and scenario tests run without any background work
 		th := probe.Thresholds{Loss: cfg.ThresholdLoss, Latency: cfg.ThresholdLatency, Jitter: cfg.ThresholdJitter, DNS: cfg.ThresholdDNS}
-		cycle := &monitor.Cycle{Cfg: cfg, Pinger: probe.ICMP{T: th}, Resolver: probe.DNSClient{}, Clock: probe.SystemClock{}, Store: st, Health: hs}
+		alertFile := settings.NewAlertFile(filepath.Dir(cfg.DBPath))
+		if err := alertFile.EnsureDefaults(); err != nil {
+			logger.Error("cannot write alert-settings.json: " + err.Error())
+		}
 		gw := probe.DefaultGateway()
+		mon, err := monitor.New(&monitor.Monitor{Store: st, Settings: alertFile.Effective, Clock: probe.SystemClock{}, Roles: monitor.NotificationRoles(cfg, gw)})
+		if err != nil {
+			logger.Error("monitor: " + err.Error())
+			os.Exit(1)
+		}
+		cycle := &monitor.Cycle{Recorder: mon, Cfg: cfg, Pinger: probe.ICMP{T: th}, Resolver: probe.DNSClient{}, Clock: probe.SystemClock{}, Store: st, Health: hs}
 		if gw != "" {
 			logger.Info("Detected default gateway inside container: " + gw)
 		} else {

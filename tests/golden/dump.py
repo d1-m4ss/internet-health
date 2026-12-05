@@ -40,5 +40,39 @@ def score_cases():
     return cases
 
 
+TABLES = (("np_targets", "id"), ("np_state", "rowid"), ("np_events", "id"), ("np_notifications", "id"),
+          ("np_flap", "rowid"), ("np_outages", "id"))
+
+
+def scenario_outputs():
+    """Runs every scripted scenario through the REAL extension and records the tables it produced."""
+    import sqlite3
+    import tempfile
+    import time
+    sys.path.insert(0, str(ROOT / "tests" / "contract"))
+    import scenarios
+    from netprobe_extensions import DEFAULTS, Extension
+    os.environ["TZ"] = "UTC"
+    time.tzset()
+    out = []
+    for sc in scenarios.all_scenarios():
+        with tempfile.TemporaryDirectory() as tmp:
+            end = sc["cycles"][-1]["ts"] + 30
+            ext = Extension(os.path.join(tmp, "n.sqlite"), tmp, clock=lambda: end)
+            ext._write_settings(dict(DEFAULTS, **sc["settings"]))
+            ext.roles = {k: tuple(v) for k, v in sc["roles"].items()}
+            for c in sc["cycles"]:
+                ext.record_probe(c["ts"], c["pings"], {srv: v for srv, v in c["dns"]}, dns_failed=c["dns_failed"])
+            conn = sqlite3.connect(os.path.join(tmp, "n.sqlite"))
+            conn.row_factory = sqlite3.Row
+            expect = {t: [dict(r) for r in conn.execute("SELECT * FROM %s ORDER BY %s" % (t, order))] for t, order in TABLES}
+            conn.close()
+        expect["np_targets"] = len(expect["np_targets"])  # only the count: the rows are covered by the history contract
+        out.append(dict(sc, expect=expect))
+    return out
+
+
 if __name__ == "__main__":
     write("compute_score", score_cases())
+    (OUT / "scenarios.json").write_text(json.dumps(scenario_outputs(), separators=(",", ":"), sort_keys=True) + "\n")
+    print("scenarios.json written")

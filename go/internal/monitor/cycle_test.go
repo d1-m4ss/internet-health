@@ -38,12 +38,10 @@ type rec struct {
 	err    error
 }
 
-func (r *rec) RecordProbe(ts int64, _ []probe.PingResult, _ map[string]float64, failed []string) error {
+func (r *rec) RecordProbe(ts int64, _ []probe.PingResult, _ []DNSEntry, failed []string) error {
 	r.ts, r.failed, r.n = ts, failed, r.n+1
 	return r.err
 }
-
-func fp(v float64) *float64 { return &v }
 
 func setup(t *testing.T, pings fakePinger, dns fakeResolver) (*Cycle, *rec) {
 	t.Helper()

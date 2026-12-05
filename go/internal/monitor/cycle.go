@@ -19,7 +19,7 @@ import (
 
 // Recorder receives each stored cycle (the alert state machine of Task 6 implements it).
 type Recorder interface {
-	RecordProbe(ts int64, pings []probe.PingResult, dnsPerServer map[string]float64, dnsFailed []string) error
+	RecordProbe(ts int64, pings []probe.PingResult, dns []DNSEntry, dnsFailed []string) error
 }
 
 // Cycle runs probe cycles. Pings and DNS queries go one after another, as in Python.
@@ -43,6 +43,7 @@ type CycleResult struct {
 	Pings                                         []probe.PingResult
 	AvgLatency, AvgJitter, AvgLoss, AvgDNS, Score float64
 	DNSPerServer                                  map[string]float64
+	DNSOrdered                                    []DNSEntry
 	DNSFailed                                     []string
 }
 
@@ -106,6 +107,7 @@ func (c *Cycle) Run(ctx context.Context, gateway string) (CycleResult, error) {
 		if r.Latency != nil {
 			dnsTimes = append(dnsTimes, *r.Latency)
 			res.DNSPerServer[server] = *r.Latency
+			res.DNSOrdered = append(res.DNSOrdered, DNSEntry{Server: server, Latency: *r.Latency})
 		}
 	}
 	switch {
@@ -149,7 +151,7 @@ func (c *Cycle) Run(ctx context.Context, gateway string) (CycleResult, error) {
 	}
 	c.Health.CycleOK(c.Clock.Now())
 	if c.Recorder != nil {
-		if err := c.Recorder.RecordProbe(ts, res.Pings, res.DNSPerServer, res.DNSFailed); err != nil {
+		if err := c.Recorder.RecordProbe(ts, res.Pings, res.DNSOrdered, res.DNSFailed); err != nil {
 			slog.Error("Persistent target history / alerts could not be recorded: " + err.Error())
 		}
 	}

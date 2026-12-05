@@ -1,0 +1,208 @@
+// Package settings reads and writes the small JSON files in the data folder (same names and formats as Python).
+package settings
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/d1-m4ss/internet-health/internal/pyfmt"
+)
+
+// Alert is alert-settings.json (DEFAULTS in netprobe_extensions.py).
+type Alert struct {
+	Enabled         bool
+	LossPct         float64
+	LatencyMS       float64
+	JitterMS        float64
+	DNSMS           float64
+	ConfirmSamples  int
+	RecoverySamples int
+	Turbo           bool
+}
+
+// DefaultAlert is DEFAULTS.
+func DefaultAlert() Alert {
+	return Alert{Enabled: true, LossPct: 10, LatencyMS: 150, JitterMS: 80, DNSMS: 250, ConfirmSamples: 2, RecoverySamples: 2}
+}
+
+var alertKeys = []string{"enabled", "loss_pct", "latency_ms", "jitter_ms", "dns_ms", "confirm_samples", "recovery_samples", "turbo"}
+
+// ErrInvalid is a validation failure (a 400 for the API).
+var ErrInvalid = errors.New("invalid settings")
+
+func isInt(n json.Number) bool { return !strings.ContainsAny(string(n), ".eE") }
+
+// ParseAlertPatch validates a JSON object like validate() and applies it over base.
+func ParseAlertPatch(raw []byte, base Alert) (Alert, map[string]bool, error) {
+	var m map[string]any
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&m); err != nil || m == nil {
+		return base, nil, fmt.Errorf("%w: Unknown or invalid settings", ErrInvalid)
+	}
+	if dec.More() {
+		return base, nil, fmt.Errorf("%w: trailing data", ErrInvalid)
+	}
+	out := base
+	present := map[string]bool{}
+	known := map[string]bool{}
+	for _, k := range alertKeys {
+		known[k] = true
+	}
+	for k := range m {
+		if !known[k] {
+			return base, nil, fmt.Errorf("%w: Unknown or invalid settings", ErrInvalid)
+		}
+	}
+	for k, v := range m {
+		present[k] = true
+		switch k {
+		case "enabled", "turbo":
+			b, ok := v.(bool)
+			if !ok {
+				return base, nil, fmt.Errorf("%w: %s must be a boolean", ErrInvalid, k)
+			}
+			if k == "enabled" {
+				out.Enabled = b
+			} else {
+				out.Turbo = b
+			}
+		case "confirm_samples", "recovery_samples":
+			n, ok := v.(json.Number)
+			if !ok || !isInt(n) {
+				return base, nil, fmt.Errorf("%w: %s must be an integer from 1 to 20", ErrInvalid, k)
+			}
+			i, err := n.Int64()
+			if err != nil || i < 1 || i > 20 {
+				return base, nil, fmt.Errorf("%w: %s must be an integer from 1 to 20", ErrInvalid, k)
+			}
+			if k == "confirm_samples" {
+				out.ConfirmSamples = int(i)
+			} else {
+				out.RecoverySamples = int(i)
+			}
+		default:
+			n, ok := v.(json.Number)
+			var f float64
+			var err error
+			if ok {
+				f, err = n.Float64()
+			}
+			limit := 60000.0
+			if k == "loss_pct" {
+				limit = 100
+			}
+			if !ok || err != nil || math.IsInf(f, 0) || math.IsNaN(f) || !(f > 0 && f <= limit) {
+				return base, nil, fmt.Errorf("%w: %s must be a finite positive number", ErrInvalid, k)
+			}
+			switch k {
+			case "loss_pct":
+				out.LossPct = f
+			case "latency_ms":
+				out.LatencyMS = f
+			case "jitter_ms":
+				out.JitterMS = f
+			case "dns_ms":
+				out.DNSMS = f
+			}
+		}
+	}
+	return out, present, nil
+}
+
+// AlertFile is the alert-settings.json of one data folder.
+type AlertFile struct{ Path string }
+
+// NewAlertFile points at <dataDir>/alert-settings.json.
+func NewAlertFile(dataDir string) AlertFile {
+	return AlertFile{Path: filepath.Join(dataDir, "alert-settings.json")}
+}
+
+// Load is settings(): the file over the defaults; an error when it cannot be read or is invalid.
+func (f AlertFile) Load() (Alert, error) {
+	raw, err := os.ReadFile(f.Path)
+	if err != nil {
+		return DefaultAlert(), err
+	}
+	a, _, err := ParseAlertPatch(raw, DefaultAlert())
+	if err != nil {
+		return DefaultAlert(), err
+	}
+	return a, nil
+}
+
+// Effective is effective_settings(): a damaged file never stops history recording.
+func (f AlertFile) Effective() Alert {
+	a, err := f.Load()
+	if err != nil {
+		slog.Error(fmt.Sprintf("alert-settings.json unusable (%s); built-in defaults apply until it is fixed", err))
+		return DefaultAlert()
+	}
+	return a
+}
+
+// Write stores the settings atomically (temp file, fsync, rename) in the key order of DEFAULTS, indent 2.
+func (f AlertFile) Write(a Alert) error {
+	var b strings.Builder
+	b.WriteString("{\n")
+	vals := []string{boolText(a.Enabled), pyfmt.Float(a.LossPct), pyfmt.Float(a.LatencyMS), pyfmt.Float(a.JitterMS), pyfmt.Float(a.DNSMS),
+		fmt.Sprint(a.ConfirmSamples), fmt.Sprint(a.RecoverySamples), boolText(a.Turbo)}
+	for i, k := range alertKeys {
+		sep := ","
+		if i == len(alertKeys)-1 {
+			sep = ""
+		}
+		fmt.Fprintf(&b, "  %q: %s%s\n", k, vals[i], sep)
+	}
+	b.WriteString("}\n")
+	return WriteFileAtomic(f.Path, []byte(b.String()), 0o600)
+}
+
+func boolText(v bool) string {
+	if v {
+		return "true"
+	}
+	return "false"
+}
+
+// EnsureDefaults creates the file with the defaults when it does not exist (Extension.__init__).
+func (f AlertFile) EnsureDefaults() error {
+	if _, err := os.Stat(f.Path); err == nil {
+		return nil
+	}
+	return f.Write(DefaultAlert())
+}
+
+// WriteFileAtomic writes a temp file in the same folder, syncs and renames it over path.
+func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".np-")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	defer os.Remove(name)
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(mode); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(name, path)
+}
