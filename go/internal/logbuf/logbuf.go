@@ -74,7 +74,7 @@ type Handler struct {
 // NewHandler returns a handler that also passes every line to out (stdout in the app).
 func NewHandler(buf *Buffer, out func(string)) *Handler { return &Handler{buf: buf, out: out} }
 
-func (h *Handler) Enabled(context.Context, slog.Level) bool { return true }
+func (h *Handler) Enabled(_ context.Context, l slog.Level) bool { return l >= slog.LevelInfo }
 
 func levelName(l slog.Level) string {
 	switch {

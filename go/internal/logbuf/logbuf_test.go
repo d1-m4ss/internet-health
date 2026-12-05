@@ -24,7 +24,7 @@ func TestHandlerFormatAndLevels(t *testing.T) {
 	l.Info("hello")
 	l.Debug("quiet")
 	lines, _ := b.Since(0, 10)
-	if len(lines) != 1 || !strings.HasSuffix(lines[0], "[INFO] hello") || len(out) != 2 {
+	if len(lines) != 1 || !strings.HasSuffix(lines[0], "[INFO] hello") || len(out) != 1 {
 		t.Fatalf("%v %v", lines, out)
 	}
 }

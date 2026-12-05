@@ -23,11 +23,31 @@ func SameOrigin(r *http.Request) bool {
 	}
 	if o := r.Header.Get("Origin"); o != "" {
 		u, err := url.Parse(o)
-		if err != nil || u.Host != r.Host {
+		if err != nil || u.Host == "" || u.Scheme == "" || netloc(u) != r.Host {
 			return false
 		}
 	}
 	return true
+}
+
+// netloc is urlsplit(...).netloc: user info is kept.
+func netloc(u *url.URL) string {
+	if u.User != nil {
+		return u.User.String() + "@" + u.Host
+	}
+	return u.Host
+}
+
+// etagMatches is the weak comparison of If-None-Match (a "*" matches anything).
+func etagMatches(header, etag string) bool {
+	want := strings.TrimPrefix(etag, "W/")
+	for _, part := range strings.Split(header, ",") {
+		part = strings.TrimSpace(part)
+		if part == "*" || strings.TrimPrefix(part, "W/") == want {
+			return true
+		}
+	}
+	return false
 }
 
 type bufWriter struct {
@@ -64,7 +84,7 @@ func Compress(next http.Handler) http.Handler {
 			h.Set("Cache-Control", "no-cache")
 			etag := fmt.Sprintf(`W/"%x"`, md5.Sum(body))
 			h.Set("ETag", etag)
-			if inm := r.Header.Get("If-None-Match"); inm != "" && strings.Contains(inm, etag) {
+			if inm := r.Header.Get("If-None-Match"); inm != "" && etagMatches(inm, etag) {
 				w.WriteHeader(http.StatusNotModified)
 				return
 			}

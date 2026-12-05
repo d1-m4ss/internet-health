@@ -3,6 +3,7 @@ package config
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -124,6 +125,9 @@ func (e *env) float(name string, def float64) float64 {
 		return def
 	}
 	f, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+	if err == nil && (math.IsInf(f, 0) || math.IsNaN(f)) {
+		err = fmt.Errorf("not finite")
+	}
 	if err != nil && e.err == nil {
 		e.err = fmt.Errorf("%s must be a number, got %q", name, v)
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/d1-m4ss/internet-health/internal/config"
@@ -59,9 +60,9 @@ func New(d Deps) http.Handler {
 		JSON(w, 200, configView(d))
 	})
 	mux.HandleFunc("GET /api/logs/live", func(w http.ResponseWriter, r *http.Request) {
-		since, _ := strconv.ParseInt(r.URL.Query().Get("since"), 10, 64)
+		since, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("since")), 10, 64)
 		limit := 250
-		if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil {
+		if v, err := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("limit"))); err == nil {
 			limit = v
 		}
 		lines, next := d.Logs.Since(since, limit)

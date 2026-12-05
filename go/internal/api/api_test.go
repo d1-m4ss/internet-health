@@ -140,3 +140,37 @@ func TestLogsLive(t *testing.T) {
 		t.Fatalf("%+v", out)
 	}
 }
+
+func TestETagWeakAndStarMatch(t *testing.T) {
+	h, _, _ := newServer(t, time.Unix(1000, 0))
+	etag := get(h, "/", nil).Header().Get("ETag")
+	for _, inm := range []string{"*", strings.TrimPrefix(etag, "W/"), `"x", ` + etag} {
+		if w := get(h, "/", map[string]string{"If-None-Match": inm}); w.Code != 304 {
+			t.Fatalf("If-None-Match %q gave %d", inm, w.Code)
+		}
+	}
+	if w := get(h, "/", map[string]string{"If-None-Match": `"other"`}); w.Code != 200 {
+		t.Fatalf("got %d", w.Code)
+	}
+}
+
+func TestSameOriginKeepsUserInfo(t *testing.T) {
+	r := httptest.NewRequest("POST", "http://nas:8080/api/settings", nil)
+	r.Header.Set("X-NetProbe-Request", "settings")
+	r.Header.Set("Origin", "http://x@nas:8080")
+	if SameOrigin(r) {
+		t.Fatal("user info in Origin must be refused like in Python")
+	}
+}
+
+func TestLogsLiveTrimsSpaces(t *testing.T) {
+	h, _, l := newServer(t, time.Unix(1000, 0))
+	for _, s := range []string{"a", "b", "c"} {
+		l.Add(s)
+	}
+	var out struct{ Lines []string }
+	json.Unmarshal(get(h, "/api/logs/live?since=%202&limit=%201", nil).Body.Bytes(), &out)
+	if len(out.Lines) != 1 || out.Lines[0] != "c" {
+		t.Fatalf("%+v", out)
+	}
+}

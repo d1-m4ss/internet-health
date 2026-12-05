@@ -75,3 +75,9 @@ func TestLoadBadInteger(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 }
+
+func TestLoadRejectsNonFiniteNumbers(t *testing.T) {
+	if _, err := Load(mkenv(map[string]string{"THRESHOLD_LOSS": "inf"})); err == nil {
+		t.Fatal("expected an error")
+	}
+}

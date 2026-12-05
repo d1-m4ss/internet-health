@@ -22,7 +22,7 @@ func New(now time.Time) *State { return &State{started: now} }
 func (s *State) CycleOK(now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.lastOK, s.lastError, s.errorsInRow = now, "", 0
+	s.lastOK, s.errorsInRow = now, 0 // like Python: the last error stays visible
 }
 
 // CycleFailed records a failed cycle.
