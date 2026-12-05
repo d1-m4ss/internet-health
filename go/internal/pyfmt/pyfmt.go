@@ -25,14 +25,38 @@ func Int(s string) (int64, bool) {
 	if s == "" || s[0] == '_' || s[len(s)-1] == '_' || strings.Contains(s, "__") {
 		return 0, false
 	}
-	n, err := strconv.ParseInt(strings.ReplaceAll(s, "_", ""), 10, 64)
+	digits := strings.ReplaceAll(s, "_", "")
+	var b strings.Builder
+	for _, r := range digits {
+		d, ok := decimalDigit(r)
+		if !ok {
+			return 0, false
+		}
+		b.WriteByte(byte('0' + d))
+	}
+	n, err := strconv.ParseInt(b.String(), 10, 64)
 	if err != nil {
-		return 0, false
+		n = 1 << 62 // beyond int64: every caller only compares such values, so a clamp behaves like Python's big int
 	}
 	if neg {
 		n = -n
 	}
 	return n, true
+}
+
+// decimalDigit is the digit value of any Unicode decimal digit (Python's int() accepts them all).
+func decimalDigit(r rune) (int, bool) {
+	if r >= '0' && r <= '9' {
+		return int(r - '0'), true
+	}
+	if r < 0x80 || !unicode.Is(unicode.Nd, r) {
+		return 0, false
+	}
+	start := r
+	for unicode.Is(unicode.Nd, start-1) {
+		start--
+	}
+	return int(r-start) % 10, true
 }
 
 // Float is repr(float) of Python (1.0, 0.1, 1e-05, 1e+16, inf, nan).
@@ -71,6 +95,22 @@ func Float(f float64) string {
 
 // ISO is datetime.fromtimestamp(ts, utc).isoformat().
 func ISO(ts int64) string { return time.Unix(ts, 0).UTC().Format("2006-01-02T15:04:05") + "+00:00" }
+
+// ISOAny is ISO for a stored timestamp that may be an integer or (in a hand-edited database) a REAL.
+func ISOAny(v any) string {
+	if f, ok := v.(float64); ok {
+		whole := math.Floor(f)
+		micro := int64(math.Round((f - whole) * 1e6))
+		t := time.Unix(int64(whole), micro*1000).UTC()
+		out := t.Format("2006-01-02T15:04:05")
+		if micro != 0 {
+			out += fmt.Sprintf(".%06d", t.Nanosecond()/1000)
+		}
+		return out + "+00:00"
+	}
+	n, _ := v.(int64)
+	return ISO(n)
+}
 
 // BadRequestHTML is the body werkzeug sends for BadRequest(description).
 func BadRequestHTML(description string) string {

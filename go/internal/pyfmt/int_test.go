@@ -1,0 +1,16 @@
+package pyfmt
+
+import "testing"
+
+func TestIntUnicodeAndHuge(t *testing.T) {
+	for in, want := range map[string]int64{"３６００": 3600, "٣٦٠٠": 3600, " 1_0 ": 10, "-5": -5, "99999999999999999999": 1 << 62, "-99999999999999999999": -(1 << 62)} {
+		if got, ok := Int(in); !ok || got != want {
+			t.Errorf("Int(%q) = %d,%v want %d", in, got, ok, want)
+		}
+	}
+	for _, in := range []string{"", "1__0", "_1", "1e3", "٣a"} {
+		if _, ok := Int(in); ok {
+			t.Errorf("Int(%q) accepted", in)
+		}
+	}
+}

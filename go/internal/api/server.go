@@ -75,7 +75,7 @@ func New(d Deps) http.Handler {
 	if d.Store != nil {
 		d.registerHistory(mux)
 	}
-	return Compress(mux)
+	return Robust(Compress(mux))
 }
 
 func configView(d Deps) map[string]any {

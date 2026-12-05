@@ -205,7 +205,7 @@ func attachDNS(rows []Row, dns map[int64]Row) {
 			d = Row{}
 		}
 		row["dns_per_server"] = d
-		row["iso"] = pyfmt.ISO(row["ts"].(int64))
+		row["iso"] = pyfmt.ISOAny(row["ts"])
 	}
 }
 
@@ -237,7 +237,7 @@ func (r *Reader) History(seconds int64, end *int64, wan *WAN) ([]Row, error) {
 			if dns[b] == nil {
 				dns[b] = Row{}
 			}
-			dns[b][x["target"].(string)[4:]] = x["latency"] // r["target"][4:] drops "dns:"
+			dns[b][dropChars(x["target"].(string), 4)] = x["latency"] // r["target"][4:] drops "dns:"
 		}
 		attachDNS(rows, dns)
 		for _, row := range rows {
@@ -279,7 +279,9 @@ func (r *Reader) Events(seconds int64, end *int64) ([]Row, error) {
 	for _, row := range rows {
 		for _, k := range []string{"reasons", "metrics"} {
 			var v any
-			if err := json.Unmarshal([]byte(row[k].(string)), &v); err != nil {
+			dec := json.NewDecoder(strings.NewReader(row[k].(string)))
+			dec.UseNumber()
+			if err := dec.Decode(&v); err != nil {
 				return nil, fmt.Errorf("event %v: %s is not JSON", row["id"], k)
 			}
 			row[k] = v
@@ -465,7 +467,7 @@ func (r *Reader) ExportCSV(seconds int64, end *int64) (string, bool, error) {
 		rows = rows[:ExportRows]
 	}
 	for _, row := range rows {
-		cells := []string{pyfmt.ISO(row["ts"].(int64))}
+		cells := []string{pyfmt.ISOAny(row["ts"])}
 		for _, k := range []string{"target", "address", "kind", "loss", "latency", "jitter", "wan_ip", "wan_isp"} {
 			cells = append(cells, csvCell(row[k]))
 		}
@@ -536,4 +538,13 @@ func toFloat(v any) (float64, bool) {
 		return float64(x), true
 	}
 	return 0, false
+}
+
+// dropChars is s[n:] of a Python str (characters, not bytes).
+func dropChars(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return ""
+	}
+	return string(r[n:])
 }

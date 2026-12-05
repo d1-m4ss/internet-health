@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"crypto/md5"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -102,5 +103,25 @@ func Compress(next http.Handler) http.Handler {
 		h.Set("Content-Length", fmt.Sprint(len(body)))
 		w.WriteHeader(200)
 		w.Write(body)
+	})
+}
+
+// RawQuery makes ';' an ordinary character of a value, like werkzeug (Go would silently drop the pair), and turns a
+// panic in a handler into a 500 instead of a dropped connection.
+func Robust(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.RawQuery, ";") {
+			r.URL.RawQuery = strings.ReplaceAll(r.URL.RawQuery, ";", "%3B")
+		}
+		defer func() {
+			if v := recover(); v != nil {
+				if v == http.ErrAbortHandler {
+					panic(v)
+				}
+				slog.Error(fmt.Sprintf("handler panic: %v", v))
+				JSON(w, 500, map[string]string{"error": "internal error"})
+			}
+		}()
+		next.ServeHTTP(w, r)
 	})
 }
