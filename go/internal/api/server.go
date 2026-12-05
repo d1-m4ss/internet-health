@@ -9,6 +9,7 @@ import (
 
 	"github.com/d1-m4ss/internet-health/internal/config"
 	"github.com/d1-m4ss/internet-health/internal/health"
+	"github.com/d1-m4ss/internet-health/internal/history"
 	"github.com/d1-m4ss/internet-health/internal/logbuf"
 	"github.com/d1-m4ss/internet-health/internal/store"
 	"github.com/d1-m4ss/internet-health/internal/version"
@@ -23,6 +24,7 @@ type Deps struct {
 	Gateway func() string
 	Now     func() time.Time
 	Store   *store.Store
+	History *history.Reader
 }
 
 // JSON writes v like Flask's jsonify (compact, keys sorted for maps, newline at the end).
@@ -70,6 +72,9 @@ func New(d Deps) http.Handler {
 		lines, next := d.Logs.Since(since, limit)
 		JSON(w, 200, map[string]any{"lines": lines, "next_seq": next, "buffer_size": logbuf.MaxLines})
 	})
+	if d.Store != nil {
+		d.registerHistory(mux)
+	}
 	return Compress(mux)
 }
 

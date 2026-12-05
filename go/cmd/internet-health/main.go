@@ -13,6 +13,7 @@ import (
 	"github.com/d1-m4ss/internet-health/internal/api"
 	"github.com/d1-m4ss/internet-health/internal/config"
 	"github.com/d1-m4ss/internet-health/internal/health"
+	"github.com/d1-m4ss/internet-health/internal/history"
 	"github.com/d1-m4ss/internet-health/internal/logbuf"
 	"github.com/d1-m4ss/internet-health/internal/monitor"
 	"github.com/d1-m4ss/internet-health/internal/probe"
@@ -85,7 +86,8 @@ func serve(cfg config.Config) {
 		}
 		go cycle.Loop(context.Background(), gw, nil)
 	}
-	h := api.New(api.Deps{Config: cfg, Health: hs, Logs: buf, Gateway: probe.DefaultGateway, Now: now, Store: st})
+	h := api.New(api.Deps{Config: cfg, Health: hs, Logs: buf, Gateway: probe.DefaultGateway, Now: now, Store: st,
+		History: &history.Reader{Store: st, Now: func() int64 { return now().Unix() }}})
 	srv := &http.Server{Addr: fmt.Sprintf("0.0.0.0:%d", cfg.WebPort), Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	if err := srv.ListenAndServe(); err != nil {
 		logger.Error("server stopped: " + err.Error())

@@ -1,6 +1,13 @@
 {
-  "ignore_top_level": ["version", "gateway_ip"],
-  "ignore_anywhere": ["free_bytes", "db_bytes", "bytes"],
+  "ignore_top_level": [
+    "version",
+    "gateway_ip"
+  ],
+  "ignore_anywhere": [
+    "free_bytes",
+    "db_bytes",
+    "bytes"
+  ],
   "get": [
     "/api/about",
     "/api/config",
@@ -30,6 +37,32 @@
     "/api/telegram",
     "/api/public-ip",
     "/api/export/targets.csv?range=3600",
-    "/api/export/targets.csv?range=0"
+    "/api/export/targets.csv?range=0",
+    "/api/history?range=3600&wan_ip=",
+    "/api/history?range=1800&wan_ip=1.2.3.4&wan_isp=x",
+    "/api/history?range=99999999",
+    "/api/history?from=5&to=3",
+    "/api/history?from=abc&to=5",
+    "/api/history?from=1700000000",
+    "/api/history?to=1700001000",
+    "/api/history?from=1700000000&to=1700001500",
+    "/api/history?range=%20600%20",
+    "/api/history?range=1_0",
+    "/api/history?range=1.5",
+    "/api/targets/history?target=google.com&address=142.250.1.1&range=3600",
+    "/api/targets/history?target=nope&range=3600",
+    "/api/targets/history?range=3600",
+    "/api/targets/recent?range=3600&wan_ip=%3A%3Affff%3A1.2.3.4",
+    "/api/loss?range=60",
+    "/api/loss?from=1700000000&to=1700002500",
+    "/api/events?from=1700000000&to=1700001000",
+    "/api/events?range=1",
+    "/api/wan/sources?from=1700000000&to=1700001000",
+    "/api/score/recent?limit=0",
+    "/api/score/recent?limit=-1",
+    "/api/speedtest/history?limit=0",
+    "/api/speedtest/series?range=abc",
+    "/api/speedtest/series?from=1700000000&to=1700000100",
+    "/api/export/targets.csv?from=1700000000&to=1700000600"
   ]
 }
