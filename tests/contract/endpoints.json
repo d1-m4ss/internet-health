@@ -1,5 +1,6 @@
 {
-  "ignore_keys": ["version", "gateway_ip", "started_at", "process_started_at"],
+  "ignore_top_level": ["version", "gateway_ip"],
+  "ignore_anywhere": ["free_bytes", "db_bytes", "bytes"],
   "get": [
     "/api/about",
     "/api/config",
@@ -13,18 +14,22 @@
     "/api/speedtest/series?range=all",
     "/api/speedtest/series?range=86400",
     "/api/targets/recent?range=3600",
+    "/api/targets/recent?range=3600&wan_ip=",
+    "/api/targets/recent?range=3600&wan_ip=999.1",
     "/api/targets/recent?range=0",
     "/api/targets/recent?from=1700000000&to=1700001000",
     "/api/targets/history?target=google.com&range=3600",
     "/api/history?range=3600",
     "/api/events?range=86400",
     "/api/loss?range=3600",
+    "/api/loss?range=3600&target=google.com",
     "/api/wan/sources?range=3600",
     "/api/settings",
     "/api/prefs",
     "/api/backups",
     "/api/telegram",
     "/api/public-ip",
-    "/api/export/targets.csv?range=3600"
+    "/api/export/targets.csv?range=3600",
+    "/api/export/targets.csv?range=0"
   ]
 }

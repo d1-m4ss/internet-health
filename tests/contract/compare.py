@@ -49,19 +49,27 @@ def wait_up(port, proc, name):
     raise SystemExit("%s did not start" % name)
 
 
-def norm(value, ignore):
+def norm(value, anywhere):
     if isinstance(value, dict):
-        return {k: norm(v, ignore) for k, v in sorted(value.items()) if k not in ignore}
+        return {k: norm(v, anywhere) for k, v in sorted(value.items()) if k not in anywhere}
     if isinstance(value, list):
-        return [norm(v, ignore) for v in value]
-    if isinstance(value, float) and value == int(value) and abs(value) < 1e15:
-        return float(value)
+        return [norm(v, anywhere) for v in value]
     return value
 
 
+def is_num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
 def close(a, b, tol=1e-9):
-    if isinstance(a, float) or isinstance(b, float):
-        return isinstance(a, (int, float)) and isinstance(b, (int, float)) and abs(a - b) <= tol * max(1.0, abs(a), abs(b))
+    if isinstance(a, bool) or isinstance(b, bool):
+        return isinstance(a, bool) and isinstance(b, bool) and a == b
+    if is_num(a) or is_num(b):
+        if not (is_num(a) and is_num(b)):
+            return False
+        if a != a or b != b:  # NaN equals NaN here: both sides produced the same non-finite value
+            return a != a and b != b
+        return a == b or abs(a - b) <= tol * max(1.0, abs(a), abs(b))
     if isinstance(a, dict):
         return isinstance(b, dict) and a.keys() == b.keys() and all(close(a[k], b[k], tol) for k in a)
     if isinstance(a, list):
@@ -69,7 +77,7 @@ def close(a, b, tol=1e-9):
     return a == b
 
 
-def compare_one(path, py, go, ignore):
+def compare_one(path, py, go, top, anywhere):
     ps, ph, pb = py
     gs, gh, gb = go
     if ps != gs:
@@ -78,7 +86,12 @@ def compare_one(path, py, go, ignore):
     if ctype != gh.get("Content-Type", "").split(";")[0]:
         return "content-type %r vs %r" % (ctype, gh.get("Content-Type"))
     if ctype == "application/json":
-        a, b = norm(json.loads(pb), ignore), norm(json.loads(gb), ignore)
+        a, b = json.loads(pb), json.loads(gb)
+        for doc in (a, b):
+            if isinstance(doc, dict):
+                for k in top:
+                    doc.pop(k, None)
+        a, b = norm(a, anywhere), norm(b, anywhere)
         if not close(a, b):
             return "json differs:\n  python: %s\n  go:     %s" % (json.dumps(a)[:600], json.dumps(b)[:600])
     elif ctype == "text/csv":
@@ -102,19 +115,34 @@ def main():
     ap.add_argument("--go-port", type=int, default=18082)
     args = ap.parse_args()
     spec = json.loads((HERE / "endpoints.json").read_text())
-    ignore = set(spec["ignore_keys"])
+    top, anywhere = set(spec["ignore_top_level"]), set(spec["ignore_anywhere"])
     paths = [p for p in spec["get"] if not args.only or p.split("?")[0] in args.only]
+    if not paths:
+        raise SystemExit("--only matched no endpoint of endpoints.json")
     tmp = Path(tempfile.mkdtemp(prefix="contract-"))
     procs = []
     try:
+        for port in (args.py_port, args.go_port):
+            try:
+                fetch(port, "/api/about")
+            except OSError:
+                continue
+            raise SystemExit("port %d is already in use; a stale server would be compared instead of the new one" % port)
+        base = tmp / "base"
+        base.mkdir()
+        make_database(base / "netprobe.sqlite")
+        sys.path.insert(0, str(HERE))
+        import seed_np  # noqa: E402
+        seed_np.seed(str(base / "netprobe.sqlite"))
         for name in ("py", "go"):
             d = tmp / name
-            d.mkdir()
-            make_database(d / "netprobe.sqlite")
+            shutil.copytree(base, d)
         env_base = {"PATH": "/usr/bin:/bin", "HOME": str(tmp), "APP_TIMEZONE": "UTC"}
+        for name in ("py", "go"):
+            (tmp / name / "netprobe.sqlite-wal").unlink(missing_ok=True)
         procs.append(subprocess.Popen([PY, str(HERE / "py_server.py"), "--db", str(tmp / "py/netprobe.sqlite"),
                                        "--port", str(args.py_port), "--now", str(NOW)], env=env_base,
-                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+                                      stdout=subprocess.DEVNULL, stderr=open(tmp / "py.err", "wb")))
         env_go = dict(env_base, WEB_PORT=str(args.go_port), DB_PATH=str(tmp / "go/netprobe.sqlite"),
                       NETPROBE_TEST_MODE="1", NETPROBE_FAKE_NOW=str(NOW))
         procs.append(subprocess.Popen([args.go_bin], env=env_go, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
@@ -127,7 +155,7 @@ def main():
                 pending += 1
                 print("PENDING  " + path)
                 continue
-            problem = compare_one(path, py, go, ignore)
+            problem = compare_one(path, py, go, top, anywhere)
             if problem:
                 bad += 1
                 print("MISMATCH %s\n  %s" % (path, problem))

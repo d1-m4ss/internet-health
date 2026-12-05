@@ -14,7 +14,9 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 OUT = Path(__file__).resolve().parent
-os.environ.setdefault("DB_PATH", "/tmp/netprobe-golden/netprobe.sqlite")  # created empty, never a real database
+for name in list(os.environ):  # a user's shell must not change the vectors
+    if name.startswith(("WEIGHT_", "THRESHOLD_", "DNS_", "SPEEDTEST_", "TELEGRAM_")) or name in ("SITES", "ROUTER_IP", "ROUTER_NAME"):
+        del os.environ[name]
 os.environ["DB_PATH"] = "/tmp/netprobe-golden/netprobe.sqlite"
 Path(os.environ["DB_PATH"]).parent.mkdir(parents=True, exist_ok=True)
 
@@ -28,7 +30,6 @@ def write(name, cases):
 
 
 def score_cases():
-    values = [0, 0.5, 1, 2.5, 5, 10, 30, 100, 250]
     cases = []
     for loss in (0, 2, 5, 40, 100):
         for lat in (0, 20, 100, 300):
