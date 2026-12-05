@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/d1-m4ss/internet-health/internal/probe"
+	"github.com/d1-m4ss/internet-health/internal/pyfmt"
 	"github.com/d1-m4ss/internet-health/internal/settings"
 	"github.com/d1-m4ss/internet-health/internal/store"
 )
@@ -198,10 +199,8 @@ func (m *Monitor) RecordProbe(ts int64, pings []probe.PingResult, dns []DNSEntry
 				kind = "worse"
 			}
 			ev := Change{Kind: kind, Target: row.Target, State: observed, Reasons: reasons, Duration: ts - since}
-			reasonsJSON, _ := json.Marshal(reasons)
-			metrics, _ := json.Marshal(row)
 			res, err := tx.Exec("INSERT INTO np_events(ts,target,previous,state,reasons,metrics) VALUES (?,?,?,?,?,?)",
-				ts, row.Target, active, observed, string(reasonsJSON), string(metrics))
+				ts, row.Target, active, observed, pyfmt.JSONStrings(reasons), row.pyJSON())
 			if err != nil {
 				return err
 			}
@@ -227,11 +226,10 @@ func (m *Monitor) RecordProbe(ts int64, pings []probe.PingResult, dns []DNSEntry
 				return err
 			}
 		}
-		reasonsJSON, _ := json.Marshal(reasons)
 		if _, err := tx.Exec(`INSERT INTO np_state VALUES (?,?,?,?,?,?,?)
             ON CONFLICT(target) DO UPDATE SET active=excluded.active,candidate=excluded.candidate,
             streak=excluded.streak,last_ts=excluded.last_ts,since_ts=excluded.since_ts,reasons=excluded.reasons`,
-			row.Target, active, observed, streak, ts, since, string(reasonsJSON)); err != nil {
+			row.Target, active, observed, streak, ts, since, pyfmt.JSONStrings(reasons)); err != nil {
 			return err
 		}
 	}
@@ -373,3 +371,21 @@ func queue(tx *sql.Tx, ts int64, msg Message) error {
 }
 
 var _ = time.Second
+
+// pyJSON is json.dumps(row) of Python: key order target, address, kind, ts, latency, jitter, loss; floats as repr.
+func (r Row) pyJSON() string {
+	str := func(p *string) string {
+		if p == nil {
+			return "null"
+		}
+		return pyfmt.JSONString(*p)
+	}
+	num := func(p *float64) string {
+		if p == nil {
+			return "null"
+		}
+		return pyfmt.Float(*p)
+	}
+	return fmt.Sprintf(`{"target": %s, "address": %s, "kind": %s, "ts": %d, "latency": %s, "jitter": %s, "loss": %s}`,
+		pyfmt.JSONString(r.Target), str(r.Address), pyfmt.JSONString(r.Kind), r.TS, num(r.Latency), num(r.Jitter), num(r.Loss))
+}

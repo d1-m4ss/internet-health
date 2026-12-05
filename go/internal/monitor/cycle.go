@@ -102,12 +102,20 @@ func (c *Cycle) Run(ctx context.Context, gateway string) (CycleResult, error) {
 	lastErr := map[string]string{}
 	for _, server := range cfg.DNSServers {
 		r := c.Resolver.Measure(ctx, cfg.DNSTestSites, server, 3)
-		answered[server] = r.Answers > 0
+		answered[server] = answered[server] || r.Answers > 0
 		lastErr[server] = r.LastError
 		if r.Latency != nil {
 			dnsTimes = append(dnsTimes, *r.Latency)
+			if _, dup := res.DNSPerServer[server]; dup { // a repeated address: the last value wins, the position stays (a dict)
+				for i := range res.DNSOrdered {
+					if res.DNSOrdered[i].Server == server {
+						res.DNSOrdered[i].Latency = *r.Latency
+					}
+				}
+			} else {
+				res.DNSOrdered = append(res.DNSOrdered, DNSEntry{Server: server, Latency: *r.Latency})
+			}
 			res.DNSPerServer[server] = *r.Latency
-			res.DNSOrdered = append(res.DNSOrdered, DNSEntry{Server: server, Latency: *r.Latency})
 		}
 	}
 	switch {

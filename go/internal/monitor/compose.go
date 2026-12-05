@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	_ "time/tzdata"
 )
 
 // Message limits and texts copied from netprobe_extensions.py.
@@ -142,7 +144,16 @@ func DurationText(seconds int64) string {
 	return fmt.Sprintf("%d d", days)
 }
 
-func isIP(target string) bool { _, err := netip.ParseAddr(target); return err == nil }
+func isIP(target string) bool {
+	a, err := netip.ParseAddr(target)
+	if err != nil {
+		return false
+	}
+	if a.Zone() != "" && (strings.ContainsAny(a.Zone(), "%/") || !a.Is6()) {
+		return false // ipaddress.ip_address: a scope id cannot contain % or /
+	}
+	return true
+}
 
 type diag struct{ icon, title, hint, level string }
 

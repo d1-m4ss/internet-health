@@ -14,3 +14,12 @@ func TestIntUnicodeAndHuge(t *testing.T) {
 		}
 	}
 }
+
+func TestJSONString(t *testing.T) {
+	if got := JSONString("Сайт<1>\"\n😀"); got != `"\u0421\u0430\u0439\u0442<1>\"\n\ud83d\ude00"` {
+		t.Fatal(got)
+	}
+	if JSONStrings([]string{"a", "b"}) != `["a", "b"]` {
+		t.Fatal()
+	}
+}

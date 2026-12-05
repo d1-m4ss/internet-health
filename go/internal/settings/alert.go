@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math"
 	"os"
@@ -47,8 +48,9 @@ func ParseAlertPatch(raw []byte, base Alert) (Alert, map[string]bool, error) {
 	if err := dec.Decode(&m); err != nil || m == nil {
 		return base, nil, fmt.Errorf("%w: Unknown or invalid settings", ErrInvalid)
 	}
-	if dec.More() {
-		return base, nil, fmt.Errorf("%w: trailing data", ErrInvalid)
+	var extra json.RawMessage
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		return base, nil, fmt.Errorf("%w: Unknown or invalid settings", ErrInvalid) // json.loads: "Extra data"
 	}
 	out := base
 	present := map[string]bool{}
@@ -61,7 +63,8 @@ func ParseAlertPatch(raw []byte, base Alert) (Alert, map[string]bool, error) {
 			return base, nil, fmt.Errorf("%w: Unknown or invalid settings", ErrInvalid)
 		}
 	}
-	for k, v := range m {
+	for _, k := range KeyOrder(raw) { // Python checks the keys in file order
+		v := m[k]
 		present[k] = true
 		switch k {
 		case "enabled", "turbo":
@@ -205,4 +208,45 @@ func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
 		return err
 	}
 	return os.Rename(name, path)
+}
+
+// KeyOrder is the order of the top-level keys of a JSON object as a Python dict has it (first occurrence).
+func KeyOrder(raw []byte) []string {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	var keys []string
+	seen := map[string]bool{}
+	depth := 0
+	expectKey := false
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return keys
+		}
+		switch t := tok.(type) {
+		case json.Delim:
+			if t == '{' || t == '[' {
+				depth++
+				expectKey = depth == 1 && t == '{'
+			} else {
+				depth--
+				expectKey = depth == 1
+			}
+		case string:
+			if depth == 1 && expectKey {
+				if !seen[t] {
+					seen[t] = true
+					keys = append(keys, t)
+				}
+				expectKey = false
+				continue
+			}
+			if depth == 1 {
+				expectKey = true
+			}
+		default:
+			if depth == 1 {
+				expectKey = true
+			}
+		}
+	}
 }
