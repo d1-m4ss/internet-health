@@ -2,6 +2,7 @@ package probe
 
 import (
 	"context"
+	"errors"
 	"net"
 	"strings"
 	"time"
@@ -51,10 +52,12 @@ func (c DNSClient) lookup(ctx context.Context, domain, server string) (bool, str
 			resp, _, err = tcp.ExchangeContext(ctx, msg, addr)
 		}
 		if err != nil {
-			last = "Timeout: " + err.Error()
-			if ctx.Err() != nil {
-				return false, last
+			var ne net.Error
+			if ctx.Err() != nil || !errors.As(err, &ne) || !ne.Timeout() {
+				// dnspython gives up on a server that refuses or is unreachable at once instead of retrying
+				return false, "NoNameservers: " + err.Error()
 			}
+			last = "Timeout: " + err.Error()
 			continue
 		}
 		switch resp.Rcode {

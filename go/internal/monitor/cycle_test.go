@@ -141,3 +141,9 @@ func TestLoopSurvivesAFailedCycle(t *testing.T) {
 		t.Fatalf("%d %+v", calls, snap)
 	}
 }
+
+func TestMeanIsExact(t *testing.T) {
+	if got := mean([]float64{0.1, 0.2, 0.3}); got != 0.2 { // the naive sum/len gives 0.20000000000000004
+		t.Fatalf("%v", got)
+	}
+}

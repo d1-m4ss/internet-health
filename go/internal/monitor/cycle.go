@@ -5,6 +5,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math/big"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -48,15 +50,25 @@ func (c *Cycle) thresholds() probe.Thresholds {
 	return probe.Thresholds{Loss: c.Cfg.ThresholdLoss, Latency: c.Cfg.ThresholdLatency, Jitter: c.Cfg.ThresholdJitter, DNS: c.Cfg.ThresholdDNS}
 }
 
+// mean is statistics.mean: the exact sum divided by the count, rounded once.
 func mean(v []float64) float64 {
 	if len(v) == 0 {
 		return 0
 	}
-	s := 0.0
+	sum := new(big.Rat)
 	for _, x := range v {
-		s += x
+		r := new(big.Rat)
+		if r.SetFloat64(x) == nil { // NaN or Inf: fall back to the plain mean
+			t := 0.0
+			for _, y := range v {
+				t += y
+			}
+			return t / float64(len(v))
+		}
+		sum.Add(sum, r)
 	}
-	return s / float64(len(v))
+	f, _ := sum.Quo(sum, new(big.Rat).SetInt64(int64(len(v)))).Float64()
+	return f
 }
 
 // Run is run_probe_cycle: ping every target, query the DNS servers, store the result.
@@ -155,12 +167,15 @@ func (c *Cycle) Loop(ctx context.Context, gateway string, afterCycle func()) {
 			defer func() {
 				if r := recover(); r != nil {
 					msg := fmt.Sprint(r)
-					slog.Error("Probe cycle failed: " + msg)
+					slog.Error("Probe cycle failed: " + msg + "\n" + string(debug.Stack()))
 					c.Health.CycleFailed(msg)
 				}
 			}()
 			if _, err := c.Run(ctx, gateway); err != nil {
 				msg := strings.TrimSpace(err.Error())
+				if msg == "" {
+					msg = fmt.Sprintf("%T", err)
+				}
 				slog.Error("Probe cycle failed: " + msg)
 				c.Health.CycleFailed(msg)
 			}

@@ -108,3 +108,26 @@ func TestDNSSilentServer(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 }
+
+func TestPingCountBelowOneIsAFailureNotACrash(t *testing.T) {
+	p := ICMP{T: Thresholds{Latency: 100, Jitter: 30}}
+	for _, n := range []int{0, -1} {
+		r := p.Ping(context.Background(), "127.0.0.1", n, time.Second)
+		if r.Loss != 100 || r.Measured || r.Address != "127.0.0.1" {
+			t.Fatalf("count %d: %+v", n, r)
+		}
+	}
+}
+
+func TestDNSRefusingServerDoesNotHammer(t *testing.T) {
+	// a closed UDP port answers with ICMP port-unreachable: the lookup must give up at once, not retry for 3 s
+	pc, _ := net.ListenPacket("udp", "127.0.0.1:0")
+	_, port, _ := net.SplitHostPort(pc.LocalAddr().String())
+	pc.Close()
+	c := DNSClient{Port: port, Lifetime: 3 * time.Second, Attempt: time.Second}
+	start := time.Now()
+	r := c.Measure(context.Background(), []string{"example.com"}, "127.0.0.1", 1)
+	if r.Latency != nil || r.Answers != 0 || time.Since(start) > time.Second {
+		t.Fatalf("%+v after %v", r, time.Since(start))
+	}
+}
