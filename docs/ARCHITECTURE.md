@@ -39,7 +39,7 @@ outages are never touched. Deletion runs in batches of 20 000 rows with a pause 
 loop's write lock instead of failing; afterwards the WAL is checkpointed and, for databases under 256 MiB, the file is
 `VACUUM`ed. Choosing a period never deletes at once: the first run waits for the next quiet window at least three
 hours later. The same code serves the settings page (`POST /api/history/cleanup`: preview with `dry_run`, deletion needs
-`confirm`) and a command line: `docker exec NetProbe python /app/netprobe_extensions.py cleanup --days 90 --dry-run`.
+`confirm`) and a command line: `docker exec --user 99:100 InternetHealth /internet-health cleanup --days 90 --dry-run` (run it as the container's user, so the state file stays readable by the server).
 The result of the last run is kept in `/data/history-cleanup.json`.
 
 ## State machine

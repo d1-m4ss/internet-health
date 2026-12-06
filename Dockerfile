@@ -9,7 +9,6 @@ RUN go mod download
 COPY go/ ./
 # the page is embedded: the file the Python image used to ship is the one that goes in
 COPY src/index.html internal/web/index.html
-ARG VERSION=dev
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOARCH=${TARGETARCH:-amd64} go build -trimpath -ldflags="-s -w" -o /out/internet-health ./cmd/internet-health \
  && mkdir -p /out/tmp && chmod 1777 /out/tmp

@@ -132,7 +132,10 @@ def release(version, root=ROOT, dry_run=False, run_tests=True, day=None):
     if dry_run:
         return plan
     if run_tests:
-        done = subprocess.run(["go", "test", "-count=1", "./..."], cwd=root / "go", capture_output=True, text=True)
+        try:
+            done = subprocess.run(["go", "test", "-count=1", "./..."], cwd=root / "go", capture_output=True, text=True)
+        except FileNotFoundError:
+            raise ReleaseError("the go tool is not installed: cannot run the tests (use --no-tests only if CI has passed)")
         if done.returncode:
             sys.stderr.write((done.stdout + done.stderr)[-3000:])
             raise ReleaseError("the Go tests fail: not releasing")

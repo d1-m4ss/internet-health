@@ -3,6 +3,7 @@
 package privdrop
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -28,18 +29,26 @@ func Run(dbPath string, plan Plan, args []string) (int, bool) {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "entrypoint: WARNING: could not change the owner of everything in %s; set PUID=0 to run as root\n", dir)
 	}
-	cmd := exec.Command("/proc/self/exe", args...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	cmd.SysProcAttr = &syscall.SysProcAttr{
-		Credential:  &syscall.Credential{Uid: uint32(plan.UID), Gid: uint32(plan.GID), Groups: []uint32{}},
-		AmbientCaps: []uintptr{capNetRaw},
+	sig := make(chan os.Signal, 4) // before the first step, so that no signal is lost
+	signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
+	start := func(ambient bool) (*exec.Cmd, error) {
+		cmd := exec.Command("/proc/self/exe", args...)
+		cmd.Args[0] = os.Args[0]
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uint32(plan.UID), Gid: uint32(plan.GID), Groups: []uint32{}}}
+		if ambient {
+			cmd.SysProcAttr.AmbientCaps = []uintptr{capNetRaw}
+		}
+		return cmd, cmd.Start()
 	}
-	if err := cmd.Start(); err != nil {
+	cmd, err := start(true)
+	if errors.Is(err, syscall.EPERM) { // started with --cap-drop NET_RAW: unprivileged ICMP is enough, as with setpriv before
+		cmd, err = start(false)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "entrypoint: cannot start the server as the unprivileged user:", err)
 		return 1, true
 	}
-	sig := make(chan os.Signal, 4)
-	signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
 	go func() {
 		for s := range sig {
 			_ = cmd.Process.Signal(s)

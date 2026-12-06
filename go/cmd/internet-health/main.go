@@ -9,8 +9,10 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/d1-m4ss/internet-health/internal/api"
@@ -165,10 +167,21 @@ func serve(cfg config.Config) {
 		Settings: mgr, Telegram: tg, Speedtest: sp, Token: token, ProcessStartedAt: now().Unix(), Maint: mt, WAN: wn,
 		TurboAvailable: func() bool { return testMode || (tb != nil && tb.Available()) }})
 	srv := &http.Server{Addr: fmt.Sprintf("0.0.0.0:%d", cfg.WebPort), Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 2 * time.Minute}
-	if err := srv.ListenAndServe(); err != nil {
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
+	go func() {
+		<-stop
+		logger.Info("Stopping")
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(ctx)
+	}()
+	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		logger.Error("server stopped: " + err.Error())
 		os.Exit(1)
 	}
+	time.Sleep(200 * time.Millisecond) // let a job that is writing finish its statement
+	st.Close()
 }
 
 // cleanupCmd is `internet-health cleanup --days N [--dry-run] [--db PATH]`: the same JSON as the Python command.
