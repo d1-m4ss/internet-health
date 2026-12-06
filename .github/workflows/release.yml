@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: The tag, the version in the code and the CHANGELOG agree
         run: python3 scripts/release.py check-tag "$GITHUB_REF_NAME"
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go/go.mod
       - name: Copy the page into the Go sources (the copy is not in git)
