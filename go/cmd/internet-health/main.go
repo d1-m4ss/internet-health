@@ -18,7 +18,9 @@ import (
 	"github.com/d1-m4ss/internet-health/internal/logbuf"
 	"github.com/d1-m4ss/internet-health/internal/monitor"
 	"github.com/d1-m4ss/internet-health/internal/probe"
+	"github.com/d1-m4ss/internet-health/internal/sched"
 	"github.com/d1-m4ss/internet-health/internal/settings"
+	"github.com/d1-m4ss/internet-health/internal/speedtest"
 	"github.com/d1-m4ss/internet-health/internal/store"
 	"github.com/d1-m4ss/internet-health/internal/telegram"
 )
@@ -83,6 +85,8 @@ func serve(cfg config.Config) {
 	if err := mgr.Alert.EnsureDefaults(); err != nil {
 		logger.Error("cannot write alert-settings.json: " + err.Error())
 	}
+	loc, _ := sched.Location(cfg.AppTimezone)
+	sp := speedtest.New(st, dataDir, cfg, mgr.Prefs.Effective, mgr.Alert.Effective, now, loc)
 	token, err := settings.LoadToken(dataDir)
 	if err != nil {
 		logger.Error("notification token: " + err.Error())
@@ -104,7 +108,7 @@ func serve(cfg config.Config) {
 		} else {
 			logger.Warn("No default gateway detected via ip route")
 		}
-		go cycle.Loop(context.Background(), gw, nil)
+		go cycle.Loop(context.Background(), gw, func() { go sp.RunIfDue(context.Background()) })
 	}
 	tg := telegram.New(dataDir, st, now, mgr.Alert.Effective, os.LookupEnv)
 	if v := os.Getenv("NETPROBE_TELEGRAM_API"); v != "" && os.Getenv("NETPROBE_TEST_MODE") == "1" {
@@ -118,7 +122,7 @@ func serve(cfg config.Config) {
 	}
 	h := api.New(api.Deps{Config: cfg, Health: hs, Logs: buf, Gateway: probe.DefaultGateway, Now: now, Store: st,
 		History:  &history.Reader{Store: st, Now: func() int64 { return now().Unix() }},
-		Settings: mgr, Telegram: tg, Token: token, ProcessStartedAt: now().Unix()})
+		Settings: mgr, Telegram: tg, Speedtest: sp, Token: token, ProcessStartedAt: now().Unix()})
 	srv := &http.Server{Addr: fmt.Sprintf("0.0.0.0:%d", cfg.WebPort), Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	if err := srv.ListenAndServe(); err != nil {
 		logger.Error("server stopped: " + err.Error())

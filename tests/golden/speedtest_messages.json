@@ -1,0 +1,595 @@
+[
+ {
+  "calls": [
+   {
+    "now": 1700259200,
+    "result": {
+     "backend": "fast",
+     "download_mbps": 480.5,
+     "jitter_ms": 1.25,
+     "loaded_ping_ms": 45.6,
+     "ping_ms": 12.34,
+     "server": {
+      "country": "RO",
+      "host": "h",
+      "id": null,
+      "name": "Netflix, Bucharest"
+     },
+     "timestamp": 1700259200,
+     "upload_mbps": 99.5
+    }
+   }
+  ],
+  "expect": [
+   {
+    "description": "Scheduled Speedtest (Fast.com): download 480.5 Mbps, upload 99.5 Mbps.",
+    "level": "normal",
+    "message": "\ud83d\udcf6 Scheduled Speedtest (Fast.com)\\n\\n\u2022 Download: 480.5 Mbps\\n\u2022 Upload: 99.5 Mbps\\n\u2022 Ping: 12.3 ms\\n\u2022 Jitter: 1.2 ms\\n\u2022 Ping under load: 45.6 ms\\n\u2022 Server: Netflix, Bucharest, RO\\n\u2022 Previous: \u2193 505 / \u2191 101 Mbps (11:13, 16.11)\\n\\nTime: 23:13, 17.11.2023 CET",
+    "subject": "\ud83d\udcf6 Internet Health: Speedtest \u2193 480 / \u2191 100",
+    "ts": 1700259200
+   }
+  ],
+  "history": [
+   [
+    1700000000,
+    500.0,
+    100.0,
+    "fast"
+   ],
+   [
+    1700043200,
+    510.0,
+    98.0,
+    "fast"
+   ],
+   [
+    1700086400,
+    490.0,
+    102.0,
+    "fast"
+   ],
+   [
+    1700129600,
+    505.0,
+    101.0,
+    "fast"
+   ]
+  ],
+  "name": "plain_scheduled",
+  "prefs": {
+   "speedtest_notify": true
+  },
+  "state": {}
+ },
+ {
+  "calls": [
+   {
+    "manual": true,
+    "now": 1700259200,
+    "result": {
+     "backend": "fast",
+     "download_mbps": 480.5,
+     "jitter_ms": null,
+     "loaded_ping_ms": null,
+     "ping_ms": null,
+     "server": {
+      "country": null,
+      "id": null,
+      "name": null
+     },
+     "timestamp": 1700259200,
+     "upload_mbps": null
+    }
+   }
+  ],
+  "expect": [
+   {
+    "description": "Manual Speedtest (Fast.com): download 480.5 Mbps, upload not measured.",
+    "level": "normal",
+    "message": "\ud83d\udcf6 Manual Speedtest (Fast.com)\\n\\n\u2022 Download: 480.5 Mbps\\n\u2022 Upload: not measured\\n\u2022 Ping: not measured\\n\u2022 Previous: \u2193 505 / \u2191 101 Mbps (11:13, 16.11)\\n\\nTime: 23:13, 17.11.2023 CET",
+    "subject": "\ud83d\udcf6 Internet Health: Speedtest \u2193 480 / \u2191 \u2014",
+    "ts": 1700259200
+   }
+  ],
+  "history": [
+   [
+    1700000000,
+    500.0,
+    100.0,
+    "fast"
+   ],
+   [
+    1700043200,
+    510.0,
+    98.0,
+    "fast"
+   ],
+   [
+    1700086400,
+    490.0,
+    102.0,
+    "fast"
+   ],
+   [
+    1700129600,
+    505.0,
+    101.0,
+    "fast"
+   ]
+  ],
+  "name": "manual_and_no_upload",
+  "prefs": {
+   "speedtest_notify_manual": true
+  },
+  "state": {}
+ },
+ {
+  "calls": [
+   {
+    "backend": "fast",
+    "error": "fast.com is not reachable: boom\n  \\ xyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "now": 1700259200
+   },
+   {
+    "backend": "ookla",
+    "error": "",
+    "manual": true,
+    "now": 1700259201
+   },
+   {
+    "backend": "weird",
+    "error": "no backend known",
+    "now": 1700259202
+   }
+  ],
+  "expect": [
+   {
+    "description": "The scheduled Speedtest (Fast.com) failed: fast.com is not reachable: boom xyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "level": "warning",
+    "message": "\u26a0\ufe0f Scheduled Speedtest failed (Fast.com)\\n\\n\u2022 Reason: fast.com is not reachable: boom xyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\\n\\nTime: 23:13, 17.11.2023 CET",
+    "subject": "\u26a0\ufe0f Internet Health: Speedtest failed (Fast.com)",
+    "ts": 1700259200
+   },
+   {
+    "description": "The manual Speedtest (Ookla) failed: unknown error",
+    "level": "warning",
+    "message": "\u26a0\ufe0f Manual Speedtest failed (Ookla)\\n\\n\u2022 Reason: unknown error\\n\\nTime: 23:13, 17.11.2023 CET",
+    "subject": "\u26a0\ufe0f Internet Health: Speedtest failed (Ookla)",
+    "ts": 1700259201
+   },
+   {
+    "description": "The scheduled Speedtest (Speedtest) failed: no backend known",
+    "level": "warning",
+    "message": "\u26a0\ufe0f Scheduled Speedtest failed (Speedtest)\\n\\n\u2022 Reason: no backend known\\n\\nTime: 23:13, 17.11.2023 CET",
+    "subject": "\u26a0\ufe0f Internet Health: Speedtest failed (Speedtest)",
+    "ts": 1700259202
+   }
+  ],
+  "history": [],
+  "name": "failure_and_odd_text",
+  "prefs": {
+   "speedtest_notify": true,
+   "speedtest_notify_manual": true
+  },
+  "state": {}
+ },
+ {
+  "calls": [
+   {
+    "now": 1700259200,
+    "result": {
+     "backend": "fast",
+     "download_mbps": 10.0,
+     "jitter_ms": 1.25,
+     "loaded_ping_ms": 45.6,
+     "ping_ms": 12.34,
+     "server": {
+      "country": "RO",
+      "host": "h",
+      "id": null,
+      "name": "Netflix, Bucharest"
+     },
+     "timestamp": 1700259200,
+     "upload_mbps": 1.0
+    }
+   }
+  ],
+  "expect": [],
+  "history": [
+   [
+    1700000000,
+    500.0,
+    100.0,
+    "fast"
+   ],
+   [
+    1700043200,
+    510.0,
+    98.0,
+    "fast"
+   ],
+   [
+    1700086400,
+    490.0,
+    102.0,
+    "fast"
+   ],
+   [
+    1700129600,
+    505.0,
+    101.0,
+    "fast"
+   ]
+  ],
+  "name": "disabled_global",
+  "prefs": {
+   "speedtest_drop_pct": 20,
+   "speedtest_notify": true
+  },
+  "settings": {
+   "enabled": false
+  },
+  "state": {}
+ },
+ {
+  "calls": [
+   {
+    "now": 1700259200,
+    "result": {
+     "backend": "fast",
+     "download_mbps": 200.0,
+     "jitter_ms": 1.25,
+     "loaded_ping_ms": 45.6,
+     "ping_ms": 12.34,
+     "server": {
+      "country": "RO",
+      "host": "h",
+      "id": null,
+      "name": "Netflix, Bucharest"
+     },
+     "timestamp": 1700259200,
+     "upload_mbps": 40.0
+    }
+   },
+   {
+    "now": 1700259300,
+    "result": {
+     "backend": "fast",
+     "download_mbps": 150.0,
+     "jitter_ms": 1.25,
+     "loaded_ping_ms": 45.6,
+     "ping_ms": 12.34,
+     "server": {
+      "country": "RO",
+      "host": "h",
+      "id": null,
+      "name": "Netflix, Bucharest"
+     },
+     "timestamp": 1700259300,
+     "upload_mbps": 30.0
+    }
+   },
+   {
+    "now": 1700259400,
+    "result": {
+     "backend": "fast",
+     "download_mbps": 495.0,
+     "jitter_ms": 1.25,
+     "loaded_ping_ms": 45.6,
+     "ping_ms": 12.34,
+     "server": {
+      "country": "RO",
+      "host": "h",
+      "id": null,
+      "name": "Netflix, Bucharest"
+     },
+     "timestamp": 1700259400,
+     "upload_mbps": 99.0
+    }
+   },
+   {
+    "now": 1700259500,
+    "result": {
+     "backend": "fast",
+     "download_mbps": 490.0,
+     "jitter_ms": 1.25,
+     "loaded_ping_ms": 45.6,
+     "ping_ms": 12.34,
+     "server": {
+      "country": "RO",
+      "host": "h",
+      "id": null,
+      "name": "Netflix, Bucharest"
+     },
+     "timestamp": 1700259500,
+     "upload_mbps": 99.0
+    }
+   }
+  ],
+  "expect": [
+   {
+    "description": "Speed is 30 % or more below the 7-day median (Fast.com).",
+    "level": "warning",
+    "message": "\ud83d\udcf6 Speedtest is slower than usual (Fast.com)\\n\\n\u2022 Download: 200 Mbps \u2014 usually 502 Mbps (-60 %)\\n\u2022 Upload: 40 Mbps \u2014 usually 100 Mbps (-60 %)\\n\u2022 Compared with the median of 4 tests in the last 7 days\\n\\nTime: 23:13, 17.11.2023 CET",
+    "subject": "\ud83d\udcf6 Internet Health: Speedtest slowed down (Fast.com)",
+    "ts": 1700259200
+   },
+   {
+    "description": "Speed is within the usual range again (Fast.com).",
+    "level": "normal",
+    "message": "\ud83d\udcf6 Speedtest is back to normal (Fast.com)\\n\\n\u2022 Download: 495 Mbps \u2014 usually 495 Mbps (+0 %)\\n\u2022 Upload: 99 Mbps \u2014 usually 99 Mbps (+0 %)\\n\\nTime: 23:16, 17.11.2023 CET",
+    "subject": "\ud83d\udcf6 Internet Health: Speedtest is back to normal (Fast.com)",
+    "ts": 1700259400
+   }
+  ],
+  "history": [
+   [
+    1700000000,
+    500.0,
+    100.0,
+    "fast"
+   ],
+   [
+    1700043200,
+    510.0,
+    98.0,
+    "fast"
+   ],
+   [
+    1700086400,
+    490.0,
+    102.0,
+    "fast"
+   ],
+   [
+    1700129600,
+    505.0,
+    101.0,
+    "fast"
+   ]
+  ],
+  "name": "drop_then_recover",
+  "prefs": {
+   "speedtest_drop_pct": 30
+  },
+  "state": {
+   "low": false
+  }
+ },
+ {
+  "calls": [
+   {
+    "now": 1700259200,
+    "result": {
+     "backend": "fast",
+     "download_mbps": 1.0,
+     "jitter_ms": 1.25,
+     "loaded_ping_ms": 45.6,
+     "ping_ms": 12.34,
+     "server": {
+      "country": "RO",
+      "host": "h",
+      "id": null,
+      "name": "Netflix, Bucharest"
+     },
+     "timestamp": 1700259200,
+     "upload_mbps": 1.0
+    }
+   },
+   {
+    "now": 1700259210,
+    "result": {
+     "backend": "cloudflare",
+     "download_mbps": 100.0,
+     "jitter_ms": 1.25,
+     "loaded_ping_ms": 45.6,
+     "ping_ms": 12.34,
+     "server": {
+      "country": "RO",
+      "host": "h",
+      "id": null,
+      "name": "Netflix, Bucharest"
+     },
+     "timestamp": 1700259210,
+     "upload_mbps": 99.0
+    }
+   }
+  ],
+  "expect": [
+   {
+    "description": "Scheduled Speedtest (Fast.com): download 1.0 Mbps, upload 1.0 Mbps.",
+    "level": "normal",
+    "message": "\ud83d\udcf6 Scheduled Speedtest (Fast.com)\\n\\n\u2022 Download: 1.0 Mbps\\n\u2022 Upload: 1.0 Mbps\\n\u2022 Ping: 12.3 ms\\n\u2022 Jitter: 1.2 ms\\n\u2022 Ping under load: 45.6 ms\\n\u2022 Server: Netflix, Bucharest, RO\\n\u2022 Previous: \u2193 505 / \u2191 101 Mbps (11:13, 16.11)\\n\\nTime: 23:13, 17.11.2023 CET",
+    "subject": "\ud83d\udcf6 Internet Health: Speedtest \u2193 1 / \u2191 1",
+    "ts": 1700259200
+   },
+   {
+    "description": "Scheduled Speedtest (Cloudflare): download 100.0 Mbps, upload 99.0 Mbps.",
+    "level": "normal",
+    "message": "\ud83d\udcf6 Scheduled Speedtest (Cloudflare)\\n\\n\u2022 Download: 100.0 Mbps\\n\u2022 Upload: 99.0 Mbps\\n\u2022 Ping: 12.3 ms\\n\u2022 Jitter: 1.2 ms\\n\u2022 Ping under load: 45.6 ms\\n\u2022 Server: Netflix, Bucharest, RO\\n\u2022 Previous: \u2193 1 / \u2191 1 Mbps (23:13, 17.11)\\n\\nTime: 23:13, 17.11.2023 CET",
+    "subject": "\ud83d\udcf6 Internet Health: Speedtest \u2193 100 / \u2191 99",
+    "ts": 1700259210
+   },
+   {
+    "description": "Speed is 20 % or more below the 7-day median (Cloudflare).",
+    "level": "warning",
+    "message": "\ud83d\udcf6 Speedtest is slower than usual (Cloudflare)\\n\\n\u2022 Download: 100 Mbps \u2014 usually 502 Mbps (-80 %)\\n\u2022 Compared with the median of 4 tests in the last 7 days\\n\\nTime: 23:13, 17.11.2023 CET",
+    "subject": "\ud83d\udcf6 Internet Health: Speedtest slowed down (Cloudflare)",
+    "ts": 1700259211
+   }
+  ],
+  "history": [
+   [
+    1700000000,
+    500.0,
+    100.0,
+    "fast"
+   ],
+   [
+    1700043200,
+    510.0,
+    98.0,
+    "fast"
+   ],
+   [
+    1700000000,
+    500.0,
+    100.0,
+    "cloudflare"
+   ],
+   [
+    1700043200,
+    510.0,
+    98.0,
+    "cloudflare"
+   ],
+   [
+    1700086400,
+    490.0,
+    102.0,
+    "cloudflare"
+   ],
+   [
+    1700129600,
+    505.0,
+    101.0,
+    "cloudflare"
+   ]
+  ],
+  "name": "drop_download_only_and_few_tests",
+  "prefs": {
+   "speedtest_drop_pct": 20,
+   "speedtest_notify": true
+  },
+  "state": {
+   "low": true
+  }
+ },
+ {
+  "calls": [
+   {
+    "manual": true,
+    "now": 1700259200,
+    "result": {
+     "backend": "fast",
+     "download_mbps": 1.0,
+     "jitter_ms": 1.25,
+     "loaded_ping_ms": 45.6,
+     "ping_ms": 12.34,
+     "server": {
+      "country": "RO",
+      "host": "h",
+      "id": null,
+      "name": "Netflix, Bucharest"
+     },
+     "timestamp": 1700259200,
+     "upload_mbps": 1.0
+    }
+   }
+  ],
+  "expect": [],
+  "history": [
+   [
+    1700000000,
+    500.0,
+    100.0,
+    "fast"
+   ],
+   [
+    1700043200,
+    510.0,
+    98.0,
+    "fast"
+   ],
+   [
+    1700086400,
+    490.0,
+    102.0,
+    "fast"
+   ],
+   [
+    1700129600,
+    505.0,
+    101.0,
+    "fast"
+   ]
+  ],
+  "name": "manual_never_drops",
+  "prefs": {
+   "speedtest_drop_pct": 20
+  },
+  "state": {}
+ },
+ {
+  "calls": [
+   {
+    "now": 1700259200,
+    "result": {
+     "backend": "fast",
+     "download_mbps": 10.0,
+     "jitter_ms": 1.25,
+     "loaded_ping_ms": 45.6,
+     "ping_ms": 12.34,
+     "server": {
+      "country": "RO",
+      "host": "h",
+      "id": null,
+      "name": "Netflix, Bucharest"
+     },
+     "timestamp": 1700259200,
+     "upload_mbps": 1.0
+    }
+   }
+  ],
+  "expect": [],
+  "history": [
+   [
+    1697408000,
+    900.0,
+    90.0,
+    "fast"
+   ],
+   [
+    1697408001,
+    900.0,
+    90.0,
+    "fast"
+   ],
+   [
+    1697408002,
+    900.0,
+    90.0,
+    "fast"
+   ],
+   [
+    1697408003,
+    900.0,
+    90.0,
+    "fast"
+   ],
+   [
+    1697408004,
+    900.0,
+    90.0,
+    "fast"
+   ],
+   [
+    1700000000,
+    500.0,
+    100.0,
+    "fast"
+   ],
+   [
+    1700043200,
+    510.0,
+    98.0,
+    "fast"
+   ]
+  ],
+  "name": "old_history_ignored",
+  "prefs": {
+   "speedtest_drop_pct": 20
+  },
+  "state": {}
+ }
+]

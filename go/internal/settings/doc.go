@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/d1-m4ss/internet-health/internal/pyfmt"
 )
@@ -26,9 +27,8 @@ func ReadDoc(path string) *Doc {
 	if err != nil {
 		return NewDoc()
 	}
-	raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
 	d := NewDoc()
-	if !json.Valid(raw) {
+	if !utf8.Valid(raw) || bytes.HasPrefix(raw, []byte("\xef\xbb\xbf")) || !json.Valid(raw) { // Python: read_text() / json.loads fail on these
 		return d
 	}
 	for _, k := range KeyOrder(raw) {

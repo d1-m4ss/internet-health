@@ -101,7 +101,83 @@ def schedule_cases():
     return out
 
 
+def speedtest_cases():
+    """Completion and "slowed down" messages of the real extension for scripted histories."""
+    import sqlite3
+    import tempfile
+    sys.path.insert(0, str(ROOT / "tests"))
+    from fixture_db import make_database
+    import netprobe_extensions as npx
+    from netprobe_extensions import Extension
+    day = 86400
+    base = 1_700_000_000
+
+    def res(down, up, ts, backend="fast", **kw):
+        r = dict(timestamp=ts, ping_ms=12.34, download_mbps=down, upload_mbps=up, backend=backend, jitter_ms=1.25, loaded_ping_ms=45.6,
+                 server=dict(id=None, name="Netflix, Bucharest", host="h", country="RO"))
+        r.update(kw)
+        return r
+    hist = lambda vals, backend="fast": [(base + i * day // 2, d, u, backend) for i, (d, u) in enumerate(vals)]
+    steady = [(500.0, 100.0), (510.0, 98.0), (490.0, 102.0), (505.0, 101.0)]
+    cases = [
+        dict(name="plain_scheduled", prefs=dict(speedtest_notify=True), history=hist(steady), calls=[dict(now=base + 3 * day, result=res(480.5, 99.5, base + 3 * day))]),
+        dict(name="manual_and_no_upload", prefs=dict(speedtest_notify_manual=True), history=hist(steady),
+             calls=[dict(now=base + 3 * day, manual=True, result=res(480.5, None, base + 3 * day, ping_ms=None, jitter_ms=None, loaded_ping_ms=None,
+                                                                    server=dict(id=None, name=None, country=None)))]),
+        dict(name="failure_and_odd_text", prefs=dict(speedtest_notify=True, speedtest_notify_manual=True), history=[],
+             calls=[dict(now=base + 3 * day, error="fast.com is not reachable: boom\n  \\ x" + "y" * 400, backend="fast"),
+                    dict(now=base + 3 * day + 1, manual=True, error="", backend="ookla"), dict(now=base + 3 * day + 2, error="no backend known", backend="weird")]),
+        dict(name="disabled_global", settings=dict(enabled=False), prefs=dict(speedtest_notify=True, speedtest_drop_pct=20), history=hist(steady),
+             calls=[dict(now=base + 3 * day, result=res(10.0, 1.0, base + 3 * day))]),
+        dict(name="drop_then_recover", prefs=dict(speedtest_drop_pct=30), history=hist(steady),
+             calls=[dict(now=base + 3 * day, result=res(200.0, 40.0, base + 3 * day)), dict(now=base + 3 * day + 100, result=res(150.0, 30.0, base + 3 * day + 100)),
+                    dict(now=base + 3 * day + 200, result=res(495.0, 99.0, base + 3 * day + 200)), dict(now=base + 3 * day + 300, result=res(490.0, 99.0, base + 3 * day + 300))]),
+        dict(name="drop_download_only_and_few_tests", prefs=dict(speedtest_drop_pct=20, speedtest_notify=True), history=hist(steady[:2]) + hist(steady, "cloudflare"),
+             calls=[dict(now=base + 3 * day, result=res(1.0, 1.0, base + 3 * day)), dict(now=base + 3 * day + 10, result=res(100.0, 99.0, base + 3 * day + 10, backend="cloudflare"))]),
+        dict(name="manual_never_drops", prefs=dict(speedtest_drop_pct=20), history=hist(steady), calls=[dict(now=base + 3 * day, manual=True, result=res(1.0, 1.0, base + 3 * day))]),
+        dict(name="old_history_ignored", prefs=dict(speedtest_drop_pct=20), history=[(base - 30 * day + i, 900.0, 90.0, "fast") for i in range(5)] + hist(steady[:2]),
+             calls=[dict(now=base + 3 * day, result=res(10.0, 1.0, base + 3 * day))]),
+    ]
+    out = []
+    os.environ["APP_TIMEZONE"] = "Europe/Berlin"
+    for case in cases:
+        with tempfile.TemporaryDirectory() as tmp:
+            db = os.path.join(tmp, "n.sqlite")
+            make_database(db)
+            conn = sqlite3.connect(db)
+            conn.execute("DELETE FROM speedtests")
+            for ts, d, u, backend in case["history"]:
+                conn.execute("INSERT INTO speedtests(ts,ping_ms,download_mbps,upload_mbps,backend) VALUES (?,?,?,?,?)", (ts, 10.0, d, u, backend))
+            conn.commit()
+            conn.close()
+            clock = [0]
+            ext = Extension(db, tmp, clock=lambda: clock[0])
+            ext._write_settings(dict(npx.DEFAULTS, **case.get("settings", {})))
+            ext._write_settings(dict(npx.PREFS_DEFAULTS, **case["prefs"]), ext.prefs_path)
+            for call in case["calls"]:
+                clock[0] = call["now"]
+                if "result" in call:
+                    conn = sqlite3.connect(db)  # the app stores the test before it notifies
+                    r = call["result"]
+                    conn.execute("INSERT INTO speedtests(ts,ping_ms,download_mbps,upload_mbps,backend) VALUES (?,?,?,?,?)",
+                                 (r["timestamp"], r["ping_ms"], r["download_mbps"], r["upload_mbps"], r["backend"]))
+                    conn.commit()
+                    conn.close()
+                    ext.notify_speedtest(r, manual=call.get("manual", False))
+                else:
+                    ext.notify_speedtest(error=call["error"], backend=call["backend"], manual=call.get("manual", False))
+            conn = sqlite3.connect(db)
+            conn.row_factory = sqlite3.Row
+            case = dict(case, expect=[dict(r) for r in conn.execute("SELECT ts,level,subject,message,description FROM np_notifications ORDER BY id")],
+                        state=ext._read_json(ext.speed_state_path))
+            conn.close()
+            out.append(case)
+    os.environ.pop("APP_TIMEZONE", None)
+    return out
+
+
 if __name__ == "__main__":
+    write("speedtest_messages", speedtest_cases())
     write("schedule", schedule_cases())
     write("compute_score", score_cases())
     (OUT / "scenarios.json").write_text(json.dumps(scenario_outputs(), separators=(",", ":"), sort_keys=True) + "\n")

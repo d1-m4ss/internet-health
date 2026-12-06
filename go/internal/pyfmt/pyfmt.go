@@ -130,3 +130,8 @@ func CSVSafe(v string) string {
 
 // HTMLEscape is markupsafe.escape (what werkzeug puts into error pages).
 func HTMLEscape(s string) string { return html.EscapeString(s) }
+
+// Strip is Python's str.strip(): Unicode white space plus the separators U+001C..U+001F.
+func Strip(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool { return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f) })
+}

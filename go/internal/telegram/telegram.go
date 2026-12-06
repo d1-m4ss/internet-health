@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/d1-m4ss/internet-health/internal/monitor"
+	"github.com/d1-m4ss/internet-health/internal/pyfmt"
 	"github.com/d1-m4ss/internet-health/internal/settings"
 	"github.com/d1-m4ss/internet-health/internal/store"
 )
@@ -104,7 +105,8 @@ func HTTPPost(ctx context.Context, u string, payload map[string]any, timeout tim
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "Internet-Health")
-	resp, err := http.DefaultClient.Do(req)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
 	if err != nil {
 		var ue *url.Error
 		if errors.As(err, &ue) {
@@ -117,7 +119,8 @@ func HTTPPost(ctx context.Context, u string, payload map[string]any, timeout tim
 	var out map[string]any
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
-	if dec.Decode(&out) != nil || out == nil {
+	var extra json.RawMessage
+	if dec.Decode(&out) != nil || out == nil || !errors.Is(dec.Decode(&extra), io.EOF) {
 		out = map[string]any{}
 	}
 	return resp.StatusCode, out, nil
@@ -145,7 +148,7 @@ func intOf(v any) (int64, bool) {
 // Config is telegram_config: TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID in the environment win over the file.
 func (s *Service) Config() Config {
 	saved := settings.ReadDoc(s.path("telegram.json"))
-	envToken, envChat := strings.TrimSpace(s.env("TELEGRAM_BOT_TOKEN")), strings.TrimSpace(s.env("TELEGRAM_CHAT_ID"))
+	envToken, envChat := pyfmt.Strip(s.env("TELEGRAM_BOT_TOKEN")), pyfmt.Strip(s.env("TELEGRAM_CHAT_ID"))
 	fromEnv := envToken != "" && envChat != ""
 	token, chat := text(saved, "token"), text(saved, "chat_id")
 	if fromEnv {
@@ -281,7 +284,7 @@ func (s *Service) Update(raw []byte) (map[string]any, error) {
 	}
 	token, _ := patch["token"].(string)
 	chat, _ := patch["chat_id"].(string)
-	token, chat = strings.TrimSpace(token), strings.TrimSpace(chat)
+	token, chat = pyfmt.Strip(token), pyfmt.Strip(chat)
 	if token != "" && !tokenRe.MatchString(token) {
 		return bad("The bot token looks like 123456789:AAH… (from @BotFather)")
 	}
@@ -385,10 +388,7 @@ func (s *Service) Send(ctx context.Context, msg, token, chatID string) error {
 	if ok, _ := body["ok"].(bool); status == 200 && ok {
 		return nil
 	}
-	desc := ""
-	if v, present := body["description"]; present && v != nil && v != "" {
-		desc = fmt.Sprint(v)
-	}
+	desc := pyTruthyStr(body["description"])
 	reason := cut(strings.Join(strings.Fields(control.ReplaceAllString(desc, " ")), " "), 200)
 	if reason = scrub(reason); reason == "" {
 		reason = "no details"
@@ -472,7 +472,7 @@ func (s *Service) Tick(ctx context.Context) (int, error) {
 	rows.Close()
 	sent := 0
 	for _, it := range queue {
-		msg := strings.TrimSpace(strings.ReplaceAll(it.message, monitor.Newline, "\n"))
+		msg := pyfmt.Strip(strings.ReplaceAll(it.message, monitor.Newline, "\n"))
 		if msg == "" {
 			msg = it.subject
 		}
@@ -524,8 +524,6 @@ func (s *Service) Start() {
 	stop := s.stop
 	s.mu.Unlock()
 	go func() {
-		t := time.NewTicker(Poll)
-		defer t.Stop()
 		for {
 			func() {
 				defer func() {
@@ -537,10 +535,10 @@ func (s *Service) Start() {
 					slog.Error("Telegram delivery round failed: " + err.Error())
 				}
 			}()
-			select {
+			select { // always a full pause after a round, like tg_stop.wait
 			case <-stop:
 				return
-			case <-t.C:
+			case <-time.After(Poll):
 			}
 		}
 	}()
@@ -554,4 +552,56 @@ func (s *Service) Stop() {
 		close(s.stop)
 		s.started = false
 	}
+}
+
+// pyTruthyStr is str(value or "") for a decoded JSON value.
+func pyTruthyStr(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return ""
+	case string:
+		return x
+	case bool:
+		if x {
+			return "True"
+		}
+		return ""
+	case json.Number:
+		if f, err := x.Float64(); err == nil && f == 0 {
+			return ""
+		}
+		return string(x)
+	case []any:
+		if len(x) == 0 {
+			return ""
+		}
+		parts := make([]string, len(x))
+		for i, e := range x {
+			parts[i] = pyRepr(e)
+		}
+		return "[" + strings.Join(parts, ", ") + "]"
+	case map[string]any:
+		if len(x) == 0 {
+			return ""
+		}
+		return fmt.Sprint(x)
+	}
+	return fmt.Sprint(v)
+}
+
+func pyRepr(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return "None"
+	case string:
+		return "'" + x + "'"
+	case bool:
+		if x {
+			return "True"
+		}
+		return "False"
+	case json.Number:
+		return string(x)
+	}
+	return fmt.Sprint(v)
 }

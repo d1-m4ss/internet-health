@@ -1051,5 +1051,95 @@
 "path": "/api/telegram",
 "hdr": {},
 "ct": null
+},
+{
+"m": "GET",
+"path": "/api/speedtest/status",
+"hdr": {},
+"ct": null
+},
+{
+"m": "POST",
+"path": "/api/speedtest/run",
+"hdr": {},
+"ct": "application/json",
+"body": {
+"backend": "bogus"
+}
+},
+{
+"m": "POST",
+"path": "/api/speedtest/run",
+"hdr": {},
+"ct": "application/json",
+"body": {
+"backend": 5
+}
+},
+{
+"m": "POST",
+"path": "/api/speedtest/run",
+"hdr": {},
+"ct": "application/json",
+"body": {
+"backend": true
+}
+},
+{
+"m": "POST",
+"path": "/api/speedtest/run",
+"hdr": {},
+"ct": "application/json",
+"body": {
+"backend": [
+"fast"
+]
+}
+},
+{
+"m": "POST",
+"path": "/api/speedtest/run",
+"hdr": {},
+"ct": "application/json",
+"body": [
+1
+]
+},
+{
+"m": "POST",
+"path": "/api/speedtest/run",
+"hdr": {},
+"ct": "application/json",
+"body": "text"
+},
+{
+"m": "POST",
+"path": "/api/speedtest/run",
+"hdr": {},
+"ct": "application/json",
+"body": 5
+},
+{
+"m": "POST",
+"path": "/api/speedtest/run",
+"hdr": {},
+"ct": "application/json",
+"body": 1.5
+},
+{
+"m": "POST",
+"path": "/api/speedtest/run",
+"hdr": {},
+"ct": "application/json",
+"body": true
+},
+{
+"m": "POST",
+"path": "/api/speedtest/run",
+"hdr": {},
+"ct": "application/json",
+"body": {
+"backend": " Nope "
+}
 }
 ]

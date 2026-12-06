@@ -1,8 +1,10 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"github.com/d1-m4ss/internet-health/internal/pyfmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -97,7 +99,7 @@ func (d Deps) registerTelegram(mux *http.ServeMux) {
 		}
 		token, _ = body["token"].(string)
 		chat, _ = body["chat_id"].(string)
-		if err := tg.Test(r.Context(), strings.TrimSpace(token), strings.TrimSpace(chat)); err != nil {
+		if err := tg.Test(context.Background(), pyfmt.Strip(token), pyfmt.Strip(chat)); err != nil {
 			JSON(w, 502, map[string]string{"error": err.Error()})
 			return
 		}
