@@ -2,6 +2,6 @@
 // scripts/release.py sets it (see Task 12 of the migration plan).
 package version
 
-const Version = "2.0.0-dev"
+const Version = "2.0.0"
 
 const Name = "Internet Health"
