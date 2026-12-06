@@ -15,11 +15,13 @@ import (
 	"github.com/d1-m4ss/internet-health/internal/health"
 	"github.com/d1-m4ss/internet-health/internal/history"
 	"github.com/d1-m4ss/internet-health/internal/logbuf"
+	"github.com/d1-m4ss/internet-health/internal/maint"
 	"github.com/d1-m4ss/internet-health/internal/settings"
 	"github.com/d1-m4ss/internet-health/internal/speedtest"
 	"github.com/d1-m4ss/internet-health/internal/store"
 	"github.com/d1-m4ss/internet-health/internal/telegram"
 	"github.com/d1-m4ss/internet-health/internal/version"
+	"github.com/d1-m4ss/internet-health/internal/wan"
 	"github.com/d1-m4ss/internet-health/internal/web"
 )
 
@@ -39,6 +41,8 @@ type Deps struct {
 	TurboAvailable   func() bool
 	Telegram         *telegram.Service
 	Speedtest        *speedtest.Service
+	Maint            *maint.Service
+	WAN              *wan.Service
 }
 
 // JSON writes v like Flask's jsonify (compact, keys sorted for maps, newline at the end).
@@ -93,6 +97,9 @@ func New(d Deps) http.Handler {
 		d.registerHistory(mux)
 		if d.Settings != nil {
 			d.registerSettings(mux)
+		}
+		if d.Maint != nil && d.WAN != nil {
+			d.registerMaint(mux)
 		}
 		if d.Speedtest != nil {
 			d.registerSpeedtest(mux)

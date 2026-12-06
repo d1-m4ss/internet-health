@@ -441,3 +441,6 @@ func (m *Monitor) compose(changes []Change, states []TargetState, ts int64) Mess
 	return Message{Level: level, Subject: cut(fmt.Sprintf("%s Internet Health: %s", icon, title), 120),
 		Description: cut(desc, 240), Text: strings.Join(kept, Newline)}
 }
+
+// Label is label(): the display text of a target in messages.
+func (m *Monitor) Label(target string) string { return m.label(target) }

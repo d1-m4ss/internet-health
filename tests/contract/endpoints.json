@@ -6,7 +6,9 @@
   "ignore_anywhere": [
     "free_bytes",
     "db_bytes",
-    "bytes"
+    "bytes",
+    "bytes_before",
+    "bytes_after"
   ],
   "get": [
     "/api/about",

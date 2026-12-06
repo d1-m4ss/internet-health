@@ -187,6 +187,13 @@ func (s *Store) Bytes() int64 {
 
 // BackupInto writes a consistent copy with VACUUM INTO (the target must not exist).
 func (s *Store) BackupInto(path string) error {
-	_, err := s.W.Exec("VACUUM INTO ?", path)
+	// A short-lived connection of its own: VACUUM INTO only reads a snapshot, so the probe loop keeps writing meanwhile.
+	c, err := sql.Open("sqlite", dsn(s.Path, "busy_timeout(60000)"))
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	c.SetMaxOpenConns(1)
+	_, err = c.Exec("VACUUM INTO ?", path)
 	return err
 }

@@ -32,7 +32,7 @@ type Monitor struct {
 	CurrentWAN func() (ip, isp *string)
 
 	mu           sync.Mutex
-	LastRecordAt int64
+	LastRecordAt float64 // wall time of the last recorded cycle in seconds (0: none yet)
 }
 
 // Row is one stored sample (np_targets); the JSON key order is the one Python writes into np_events.metrics.
@@ -264,7 +264,7 @@ func (m *Monitor) RecordProbe(ts int64, pings []probe.PingResult, dns []DNSEntry
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	m.LastRecordAt = m.Clock.Now().Unix()
+	m.LastRecordAt = float64(m.Clock.Now().UnixNano()) / 1e9
 	return nil
 }
 
@@ -402,4 +402,10 @@ func QueueMessage(st *store.Store, ts int64, level, subject, description, text s
 		return err
 	}
 	return tx.Commit()
+}
+
+// QueueMessageLocked is QueueMessage for a caller that already holds the monitor lock and may be inside no transaction
+// of its own; it is the same function today, kept separate so call sites say what they rely on.
+func QueueMessageLocked(st *store.Store, ts int64, level, subject, description, text string) error {
+	return QueueMessage(st, ts, level, subject, description, text)
 }

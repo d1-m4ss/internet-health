@@ -3,6 +3,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -16,6 +18,7 @@ import (
 	"github.com/d1-m4ss/internet-health/internal/health"
 	"github.com/d1-m4ss/internet-health/internal/history"
 	"github.com/d1-m4ss/internet-health/internal/logbuf"
+	"github.com/d1-m4ss/internet-health/internal/maint"
 	"github.com/d1-m4ss/internet-health/internal/monitor"
 	"github.com/d1-m4ss/internet-health/internal/probe"
 	"github.com/d1-m4ss/internet-health/internal/sched"
@@ -23,6 +26,8 @@ import (
 	"github.com/d1-m4ss/internet-health/internal/speedtest"
 	"github.com/d1-m4ss/internet-health/internal/store"
 	"github.com/d1-m4ss/internet-health/internal/telegram"
+	"github.com/d1-m4ss/internet-health/internal/turbo"
+	"github.com/d1-m4ss/internet-health/internal/wan"
 )
 
 func main() {
@@ -38,6 +43,8 @@ func main() {
 	switch cmd {
 	case "healthcheck":
 		os.Exit(healthcheck(cfg.WebPort))
+	case "cleanup":
+		os.Exit(cleanupCmd(cfg, os.Args[2:]))
 	case "serve":
 		serve(cfg)
 	default:
@@ -92,16 +99,31 @@ func serve(cfg config.Config) {
 		logger.Error("notification token: " + err.Error())
 		os.Exit(1)
 	}
-	if os.Getenv("NETPROBE_TEST_MODE") != "1" { // the contract and scenario tests run without any background work
+	testMode := os.Getenv("NETPROBE_TEST_MODE") == "1"
+	wn := wan.New(st, dataDir, now, mgr.Prefs.Effective, mgr.Alert.Effective)
+	mt := &maint.Service{Store: st, DataDir: dataDir, Now: now, Loc: loc, Prefs: mgr.Prefs.Effective, NoThreads: testMode}
+	wn.NoThreads = testMode
+	var tb *turbo.Service
+	if !testMode { // the contract and scenario tests run without any background work
 		th := probe.Thresholds{Loss: cfg.ThresholdLoss, Latency: cfg.ThresholdLatency, Jitter: cfg.ThresholdJitter, DNS: cfg.ThresholdDNS}
 		alertFile := mgr.Alert
 		gw := probe.DefaultGateway()
-		mon, err := monitor.New(&monitor.Monitor{Store: st, Settings: alertFile.Effective, Clock: probe.SystemClock{}, Roles: monitor.NotificationRoles(cfg, gw)})
+		mon, err := monitor.New(&monitor.Monitor{Store: st, Settings: alertFile.Effective, Clock: probe.SystemClock{}, Roles: monitor.NotificationRoles(cfg, gw), CurrentWAN: wn.Current})
 		if err != nil {
 			logger.Error("monitor: " + err.Error())
 			os.Exit(1)
 		}
 		mgr.Outer = mon.Locker()
+		wn.Lock = mon.Locker()
+		router, hosts := turbo.Targets(cfg.RouterIP, cfg.Sites, cfg.DNSServers)
+		if len(hosts) == 0 {
+			logger.Warn("Turbo mode unavailable: no public IP among SITES or the DNS servers")
+		} else {
+			tb = &turbo.Service{Store: st, Mon: mon, Now: now, Alert: mgr.Alert.Effective, Pinger: probe.ICMP{T: th}, Router: router, Hosts: hosts}
+			go tb.Run(nil)
+		}
+		go wn.Run(nil)
+		go mt.Run(nil)
 		cycle := &monitor.Cycle{Recorder: mon, Cfg: cfg, Pinger: probe.ICMP{T: th}, Resolver: probe.DNSClient{}, Clock: probe.SystemClock{}, Store: st, Health: hs}
 		if gw != "" {
 			logger.Info("Detected default gateway inside container: " + gw)
@@ -122,10 +144,38 @@ func serve(cfg config.Config) {
 	}
 	h := api.New(api.Deps{Config: cfg, Health: hs, Logs: buf, Gateway: probe.DefaultGateway, Now: now, Store: st,
 		History:  &history.Reader{Store: st, Now: func() int64 { return now().Unix() }},
-		Settings: mgr, Telegram: tg, Speedtest: sp, Token: token, ProcessStartedAt: now().Unix()})
+		Settings: mgr, Telegram: tg, Speedtest: sp, Token: token, ProcessStartedAt: now().Unix(), Maint: mt, WAN: wn,
+		TurboAvailable: func() bool { return testMode || (tb != nil && tb.Available()) }})
 	srv := &http.Server{Addr: fmt.Sprintf("0.0.0.0:%d", cfg.WebPort), Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	if err := srv.ListenAndServe(); err != nil {
 		logger.Error("server stopped: " + err.Error())
 		os.Exit(1)
 	}
+}
+
+// cleanupCmd is `internet-health cleanup --days N [--dry-run] [--db PATH]`: the same JSON as the Python command.
+func cleanupCmd(cfg config.Config, args []string) int {
+	fs := flag.NewFlagSet("cleanup", flag.ContinueOnError)
+	days := fs.Int("days", 0, "days of history to keep (7, 30, 90, 180, 365)")
+	dry := fs.Bool("dry-run", false, "only count what would be deleted")
+	db := fs.String("db", cfg.DBPath, "database path")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	st, err := store.Open(*db)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer st.Close()
+	loc, _ := sched.Location(cfg.AppTimezone)
+	svc := &maint.Service{Store: st, DataDir: filepath.Dir(*db), Now: time.Now, Loc: loc}
+	res, err := svc.Cleanup(*days, *dry)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	out, _ := json.MarshalIndent(res.Map(), "", "  ")
+	fmt.Println(string(out))
+	return 0
 }
