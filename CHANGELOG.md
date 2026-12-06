@@ -5,6 +5,8 @@ The project is called **Internet Health** (formerly “Internet Pulse” in 1.0.
 
 ## Unreleased
 
+## 2.0.2 — 2026-12-06
+
 - This is the Go release (see 2.0.0 below). The `v2.0.0` and `v2.0.1` tags were pushed with publish workflows that failed (a colon in a step name; the git-ignored embedded page missing on a clean checkout), so
   they have no image and no GitHub Release; 2.0.2 is the same code with the workflows fixed. Use `2.0.2` or `latest`.
 
