@@ -174,7 +174,7 @@ func (s *Store) migrate() error {
 	return s.addColumns("np_notifications", [][2]string{{"tg", "INTEGER NOT NULL DEFAULT 0"}})
 }
 
-// Bytes is the size of the database file (the WAL is not counted, like os.path.getsize in Python).
+// Bytes is db_bytes: the size of the database file plus its write-ahead log.
 func (s *Store) Bytes() int64 {
 	var total int64
 	for _, p := range []string{s.Path, s.Path + "-wal"} { // db_bytes: the database and its write-ahead log

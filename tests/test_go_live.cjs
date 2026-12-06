@@ -38,7 +38,7 @@ if (!base) throw new Error('usage: node tests/test_go_live.cjs <base url>');
     // backup: create one and see it listed
     await page.waitForSelector('#bkCreate:not([disabled])', {timeout: 10000});
     await page.click('#bkCreate');
-    await page.waitForFunction(() => document.querySelectorAll('#bkList tr').length >= 1, null, {timeout: 30000});
+    await page.waitForFunction(async () => { const b = await (await fetch('/api/backups')).json(); return b.backups.length >= 1 && !b.running; }, null, {timeout: 30000});
     const dl = await page.evaluate(async () => { const b = (await (await fetch('/api/backups')).json()).backups[0];
       const r = await fetch('/api/backups/' + b.name); return [r.status, (await r.arrayBuffer()).byteLength, b.bytes]; });
     assert.equal(dl[0], 200); assert.equal(dl[1], dl[2], 'the download is the whole file');

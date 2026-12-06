@@ -71,8 +71,8 @@ func (b *bufWriter) Write(p []byte) (int, error) { return b.body.Write(p) }
 // Compress gzips GET 200 answers of the known types and gives the page a weak ETag (304 on a match).
 func Compress(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
-			next.ServeHTTP(w, r)
+		if r.Method != http.MethodGet || strings.HasPrefix(r.URL.Path, "/api/backups/") {
+			next.ServeHTTP(w, r) // a backup is streamed from the file, never held in memory
 			return
 		}
 		bw := &bufWriter{header: http.Header{}, code: 200}
@@ -119,6 +119,9 @@ func Robust(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.URL.RawQuery, ";") {
 			r.URL.RawQuery = strings.ReplaceAll(r.URL.RawQuery, ";", "%3B")
+		}
+		if r.Body != nil {
+			r.Body = http.MaxBytesReader(w, r.Body, 4<<20) // no request of this app is anywhere near this size
 		}
 		defer func() {
 			if v := recover(); v != nil {

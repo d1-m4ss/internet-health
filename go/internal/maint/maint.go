@@ -353,6 +353,17 @@ func (s *Service) Start() (bool, error) {
 		return true, nil
 	}
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				slog.Error(fmt.Sprintf("Database backup panicked: %v", r))
+				m := fmt.Sprintf("%v", r)
+				fin := s.Now().Unix()
+				s.jobMu.Lock()
+				s.job.Running, s.job.FinishedAt, s.job.Error, s.job.Name = false, &fin, &m, nil
+				s.jobMu.Unlock()
+				s.running.Store(false)
+			}
+		}()
 		name, err := s.makeBackup()
 		var msg *string
 		if err != nil {

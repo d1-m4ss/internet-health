@@ -324,6 +324,16 @@ func (s *Service) Refresh(ctx context.Context) {
 	}
 }
 
+// Cached is the address of the last lookup as /api/wan/sources shows it (ok when the cache holds one).
+func (s *Service) Cached() (string, *string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cache == nil || s.cache.IP == nil {
+		return "", nil, false
+	}
+	return *s.cache.IP, s.cache.ISP, true
+}
+
 // Current is current_wan: the last confirmed address and provider, only while the option is on; never touches the network.
 func (s *Service) Current() (ip, isp *string) {
 	s.mu.Lock()

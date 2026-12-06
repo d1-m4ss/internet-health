@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path"
-	"strconv"
 	"strings"
 	"time"
 
@@ -16,6 +15,7 @@ import (
 	"github.com/d1-m4ss/internet-health/internal/history"
 	"github.com/d1-m4ss/internet-health/internal/logbuf"
 	"github.com/d1-m4ss/internet-health/internal/maint"
+	"github.com/d1-m4ss/internet-health/internal/pyfmt"
 	"github.com/d1-m4ss/internet-health/internal/settings"
 	"github.com/d1-m4ss/internet-health/internal/speedtest"
 	"github.com/d1-m4ss/internet-health/internal/store"
@@ -85,10 +85,10 @@ func New(d Deps) http.Handler {
 		JSON(w, 200, configView(d))
 	})
 	mux.HandleFunc("GET /api/logs/live", func(w http.ResponseWriter, r *http.Request) {
-		since, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("since")), 10, 64)
+		since, _ := pyfmt.Int(r.URL.Query().Get("since")) // an unreadable value means 0, like int() with a fallback in Python
 		limit := 250
-		if v, err := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("limit"))); err == nil {
-			limit = v
+		if v, ok := pyfmt.Int(r.URL.Query().Get("limit")); ok {
+			limit = int(v)
 		}
 		lines, next := d.Logs.Since(since, limit)
 		JSON(w, 200, map[string]any{"lines": lines, "next_seq": next, "buffer_size": logbuf.MaxLines})

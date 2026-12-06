@@ -162,13 +162,21 @@ func (s *Service) Tick(ctx context.Context) error {
 func (s *Service) stop(now int64) error {
 	unlock := s.lock()
 	defer unlock()
+	tx, err := s.Store.W.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
 	if s.st.openID != nil {
-		if _, err := s.Store.W.Exec("UPDATE np_outages SET status='stopped',end_ts=? WHERE id=?", now, *s.st.openID); err != nil {
+		if _, err := tx.Exec("UPDATE np_outages SET status='stopped',end_ts=? WHERE id=?", now, *s.st.openID); err != nil {
 			return err
 		}
 	}
 	s.st.fails, s.st.oks, s.st.firstFail, s.st.firstOK, s.st.kind, s.st.openID = 0, 0, nil, nil, "", nil
-	return s.flush(now)
+	if err := s.flush(tx, now); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Service) lock() func() {
@@ -193,6 +201,17 @@ func (s *Service) step(now int64, routerOK *bool, internet []bool) error {
 	}
 	unlock := s.lock()
 	defer unlock()
+	tx, err := s.Store.W.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	saved, savedPending := s.st, s.pending
+	defer func() { // a failed transaction leaves the in-memory state as it was
+		if tx != nil {
+			s.st, s.pending = saved, savedPending
+		}
+	}()
 	st := &s.st
 	if anyTrue(internet) {
 		st.fails, st.firstFail = 0, nil
@@ -204,7 +223,7 @@ func (s *Service) step(now int64, routerOK *bool, internet []bool) error {
 				st.firstOK = fp(now)
 			}
 			if st.oks >= Recover {
-				if _, err := s.Store.W.Exec("UPDATE np_outages SET status='pending',end_ts=? WHERE id=?", *st.firstOK, *st.openID); err != nil {
+				if _, err := tx.Exec("UPDATE np_outages SET status='pending',end_ts=? WHERE id=?", *st.firstOK, *st.openID); err != nil {
 					return err
 				}
 				s.pending = true
@@ -225,7 +244,7 @@ func (s *Service) step(now int64, routerOK *bool, internet []bool) error {
 		}
 		if st.openID != nil {
 			st.kind = worst()
-			if _, err := s.Store.W.Exec("UPDATE np_outages SET last_ts=?,kind=? WHERE id=?", now, st.kind, *st.openID); err != nil {
+			if _, err := tx.Exec("UPDATE np_outages SET last_ts=?,kind=? WHERE id=?", now, st.kind, *st.openID); err != nil {
 				return err
 			}
 		} else {
@@ -235,7 +254,7 @@ func (s *Service) step(now int64, routerOK *bool, internet []bool) error {
 			}
 			st.kind = worst()
 			if st.fails >= Confirm {
-				res, err := s.Store.W.Exec("INSERT INTO np_outages(start_ts,last_ts,kind,status) VALUES (?,?,?,'open')", *st.firstFail, now, st.kind)
+				res, err := tx.Exec("INSERT INTO np_outages(start_ts,last_ts,kind,status) VALUES (?,?,?,'open')", *st.firstFail, now, st.kind)
 				if err != nil {
 					return err
 				}
@@ -245,7 +264,14 @@ func (s *Service) step(now int64, routerOK *bool, internet []bool) error {
 			}
 		}
 	}
-	return s.flush(now)
+	if err := s.flush(tx, now); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	tx = nil
+	return nil
 }
 
 type outage struct {
@@ -255,8 +281,8 @@ type outage struct {
 }
 
 // flush is turbo_flush: decides closed outages once the regular cycle that was running at recovery has been recorded.
-func (s *Service) flush(now int64) error {
-	rows, err := s.Store.W.Query("SELECT id,start_ts,end_ts,last_ts,kind,status FROM np_outages WHERE status='pending' ORDER BY id")
+func (s *Service) flush(tx *sql.Tx, now int64) error {
+	rows, err := tx.Query("SELECT id,start_ts,end_ts,last_ts,kind,status FROM np_outages WHERE status='pending' ORDER BY id")
 	if err != nil {
 		return err
 	}
@@ -288,7 +314,7 @@ func (s *Service) flush(now int64) error {
 		case !cfgEnabled:
 			status = "off"
 		default:
-			covered, err := s.covered(o)
+			covered, err := s.covered(tx, o)
 			if err != nil {
 				return err
 			}
@@ -297,7 +323,7 @@ func (s *Service) flush(now int64) error {
 				break
 			}
 			var sent int
-			if err := s.Store.W.QueryRow("SELECT COUNT(*) FROM np_outages WHERE status='sent' AND sent_ts>?", now-3600).Scan(&sent); err != nil {
+			if err := tx.QueryRow("SELECT COUNT(*) FROM np_outages WHERE status='sent' AND sent_ts>?", now-3600).Scan(&sent); err != nil {
 				return err
 			}
 			if sent >= MaxPerHour {
@@ -307,14 +333,14 @@ func (s *Service) flush(now int64) error {
 			status = "sent"
 			var more int64
 			var moreSince sql.NullInt64
-			if err := s.Store.W.QueryRow("SELECT COUNT(*),MIN(start_ts) FROM np_outages WHERE status='capped'").Scan(&more, &moreSince); err != nil {
+			if err := tx.QueryRow("SELECT COUNT(*),MIN(start_ts) FROM np_outages WHERE status='capped'").Scan(&more, &moreSince); err != nil {
 				return err
 			}
 			level, subject, description, text := s.compose(o, more, moreSince.Int64, now)
-			if err := s.queueInTx(now, level, subject, description, text); err != nil {
+			if err := s.queueInTx(tx, now, level, subject, description, text); err != nil {
 				return err
 			}
-			if _, err := s.Store.W.Exec("UPDATE np_outages SET status='counted' WHERE status='capped'"); err != nil {
+			if _, err := tx.Exec("UPDATE np_outages SET status='counted' WHERE status='capped'"); err != nil {
 				return err
 			}
 		}
@@ -322,21 +348,21 @@ func (s *Service) flush(now int64) error {
 		if status == "sent" {
 			sentTS = now
 		}
-		if _, err := s.Store.W.Exec("UPDATE np_outages SET status=?,sent_ts=? WHERE id=?", status, sentTS, o.id); err != nil {
+		if _, err := tx.Exec("UPDATE np_outages SET status=?,sent_ts=? WHERE id=?", status, sentTS, o.id); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s *Service) queueInTx(now int64, level, subject, description, text string) error {
-	return monitor.QueueMessageLocked(s.Store, now, level, subject, description, text)
+func (s *Service) queueInTx(tx *sql.Tx, now int64, level, subject, description, text string) error {
+	return monitor.QueueMessageTx(tx, now, level, subject, description, text)
 }
 
 // covered is turbo_covered: the regular monitor alerted for this outage, or already considered a turbo address DOWN.
-func (s *Service) covered(o outage) (bool, error) {
+func (s *Service) covered(tx *sql.Tx, o outage) (bool, error) {
 	var one int
-	err := s.Store.W.QueryRow(`SELECT 1 FROM np_notifications WHERE level IN ('alert','warning') AND subject NOT LIKE ?
+	err := tx.QueryRow(`SELECT 1 FROM np_notifications WHERE level IN ('alert','warning') AND subject NOT LIKE ?
         AND subject NOT LIKE ? AND subject NOT LIKE ? AND subject NOT LIKE ? AND ts>=? AND ts<=?`,
 		Icon+"%", "%Speedtest%", "📶%", wan.Icon+"%", o.start-Lookback, o.end.Int64).Scan(&one)
 	if err == nil {
@@ -348,7 +374,7 @@ func (s *Service) covered(o outage) (bool, error) {
 	for _, h := range s.Hosts {
 		for _, target := range []string{h, "dns:" + h} {
 			var state string
-			err := s.Store.W.QueryRow("SELECT state FROM np_events WHERE target=? AND ts<=? ORDER BY ts DESC,id DESC LIMIT 1", target, o.start).Scan(&state)
+			err := tx.QueryRow("SELECT state FROM np_events WHERE target=? AND ts<=? ORDER BY ts DESC,id DESC LIMIT 1", target, o.start).Scan(&state)
 			if err == nil && state == "DOWN" {
 				return true, nil
 			}

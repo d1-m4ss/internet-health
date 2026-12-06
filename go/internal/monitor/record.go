@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"math"
 	"sync"
-	"time"
 
 	"github.com/d1-m4ss/internet-health/internal/probe"
 	"github.com/d1-m4ss/internet-health/internal/pyfmt"
@@ -370,8 +369,6 @@ func queue(tx *sql.Tx, ts int64, msg Message) error {
 	return nil
 }
 
-var _ = time.Second
-
 // pyJSON is json.dumps(row) of Python: key order target, address, kind, ts, latency, jitter, loss; floats as repr.
 func (r Row) pyJSON() string {
 	str := func(p *string) string {
@@ -404,8 +401,7 @@ func QueueMessage(st *store.Store, ts int64, level, subject, description, text s
 	return tx.Commit()
 }
 
-// QueueMessageLocked is QueueMessage for a caller that already holds the monitor lock and may be inside no transaction
-// of its own; it is the same function today, kept separate so call sites say what they rely on.
-func QueueMessageLocked(st *store.Store, ts int64, level, subject, description, text string) error {
-	return QueueMessage(st, ts, level, subject, description, text)
+// QueueMessageTx is QueueMessage inside a transaction of the caller (the outage decision of turbo mode is one transaction).
+func QueueMessageTx(tx *sql.Tx, ts int64, level, subject, description, text string) error {
+	return queue(tx, ts, Message{Level: level, Subject: cut(subject, 120), Description: cut(description, 240), Text: cut(text, MaxMessage)})
 }

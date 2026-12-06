@@ -161,10 +161,10 @@ func serve(cfg config.Config) {
 		}
 	}
 	h := api.New(api.Deps{Config: cfg, Health: hs, Logs: buf, Gateway: probe.DefaultGateway, Now: now, Store: st,
-		History:  &history.Reader{Store: st, Now: func() int64 { return now().Unix() }},
+		History:  &history.Reader{Store: st, Now: func() int64 { return now().Unix() }, CurrentWAN: wn.Cached},
 		Settings: mgr, Telegram: tg, Speedtest: sp, Token: token, ProcessStartedAt: now().Unix(), Maint: mt, WAN: wn,
 		TurboAvailable: func() bool { return testMode || (tb != nil && tb.Available()) }})
-	srv := &http.Server{Addr: fmt.Sprintf("0.0.0.0:%d", cfg.WebPort), Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: fmt.Sprintf("0.0.0.0:%d", cfg.WebPort), Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 2 * time.Minute}
 	if err := srv.ListenAndServe(); err != nil {
 		logger.Error("server stopped: " + err.Error())
 		os.Exit(1)

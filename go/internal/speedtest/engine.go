@@ -317,6 +317,13 @@ func (p Params) run(ctx context.Context, workers []worker, seconds, warmup float
 		wg.Add(1)
 		go func(w worker) {
 			defer wg.Done()
+			defer func() {
+				if r := recover(); r != nil {
+					mu.Lock()
+					errs = append(errs, fmt.Errorf("transfer worker failed: %v", r))
+					mu.Unlock()
+				}
+			}()
 			if err := w(cctx, deadline, &counter); err != nil {
 				mu.Lock()
 				errs = append(errs, err)
