@@ -5,8 +5,9 @@ The project is called **Internet Health** (formerly “Internet Pulse” in 1.0.
 
 ## Unreleased
 
-- Maintainers: the Python server of 1.x, its tests, the contract harness and `requirements.txt` are removed from `main` (they stay in the history up to the tag `v2.0.2`);
-  CI no longer needs Python packages; Dependabot now watches the Go modules. The README shows the memory and image-size comparison. No change for users.
+- Maintainers: the Python server of 1.x, its tests, the contract harness, `requirements.txt` and the Python scripts are removed from `main` (they stay in the history up to the tag `v2.0.2`).
+  The release tool, the Unraid plugin build and the notification-bridge tests are now Go (`go run ./cmd/release`, `go run ./cmd/build-plugin`, `go test ./internal/bridge`); CI needs no Python. Dependabot is switched off.
+  The README shows the memory and image-size comparison. The live browser test now really waits for its asynchronous checks (it failed on slow CI machines). No change for users.
 
 ## 2.0.2 — 2026-12-06
 

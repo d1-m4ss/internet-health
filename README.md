@@ -9,7 +9,7 @@ shows it all on a dashboard with two styles and a Russian/English switch.
 It runs on any always-on x86-64 machine with Docker — a mini PC, a NAS (Synology, QNAP, TrueNAS, OpenMediaVault, Unraid), a Proxmox VM or a
 desktop with Docker Desktop. The image is `ghcr.io/d1-m4ss/internet-health`; you start it, open the web page and configure everything there.
 
-> The screenshots show invented data (a fictional ASUS router at 192.168.1.1), made with the 1.x application on invented data.
+> The screenshots show invented data (a fictional ASUS router at 192.168.1.1); they were made with the 1.x application.
 
 [Русская версия](README.ru.md)
 
@@ -118,8 +118,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); the HTTP API: [docs/A
   is not supported yet.
 - Nothing else for the page, the history, the Speedtest and Telegram. Unraid notifications additionally need the small script on the Unraid host.
 
-The image is built from this repository's `Dockerfile` (a static Go binary on an empty `scratch` base, the Go modules pinned by `go.sum`); Dependabot
-proposes newer modules, the base image and the GitHub actions weekly, and CI builds and starts the image on every change.
+The image is built from this repository's `Dockerfile` (a static Go binary on an empty `scratch` base, the Go modules pinned by `go.sum`); CI builds and starts the image on every change.
 
 ## Light on resources
 
@@ -133,6 +132,10 @@ Since 2.0.0 the server is one static Go program instead of Python (Flask + gunic
 | CPU at rest | 0.04–0.5 % of a core | 0–1 % of a core |
 
 Nothing changes for you: the same image name, port, `/data` folder, environment variables and database. Going back to `1.5.1` on the same data works.
+
+![Image sizes on an Unraid server: 1.5.1 is 135.63 MB, 2.0.2 is 13.94 MB](docs/screenshots/image-size-1.5.1-vs-2.0.2.png)
+
+*The Docker page of an Unraid server: the old `1.5.1` image (135.63 MB, unused) next to `2.0.2` (13.94 MB, in use).*
 
 ## Updating
 
@@ -163,9 +166,9 @@ Alert thresholds (loss ≥ 10 %, RTT ≥ 150 ms, jitter ≥ 80 ms, DNS ≥ 250 m
 ## Build it, test it
 
 ```sh
-cd go && make test                              # copies the page into the binary, then runs the Go unit and scenario tests
+cd go && make test                              # copies the page into the binary, then runs the Go tests: units, failure scenarios,
+                                                # the release tool, the Unraid plugin build, the notification bridge
 docker build -t internet-health:dev .           # the image: a static binary on scratch
-python3 -m unittest discover -s tests           # release script, Unraid plugin, notification bridge
 npm install && npx playwright install chromium && node tests/test_ui.cjs   # browser tests, both styles/languages
 node tests/test_mobile_nav.cjs && node tests/test_speedtest_ui.cjs          # pinned menu on phones; Speedtest, schedule, public IP
 sh tests/run_go_live.sh                         # the real Go server on an invented history, driven by a browser

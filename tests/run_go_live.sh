@@ -2,15 +2,10 @@
 # Loads the fixture database (tests/fixtures/live-seed.sql: invented history of one outage), starts the Go binary on it (test mode, no background work) and runs the live browser test.
 set -eu
 cd "$(dirname "$0")/.."
-PY="${PYTHON:-python3}"
 DIR=$(mktemp -d)
 PID=""
 trap '[ -z "$PID" ] || kill $PID 2>/dev/null || true; rm -rf "$DIR"' EXIT
-"$PY" -c "
-import sqlite3
-c = sqlite3.connect('$DIR/netprobe.sqlite')
-c.executescript(open('tests/fixtures/live-seed.sql').read())
-c.close()"
+(cd go && go run ./cmd/seed-fixture "$DIR/netprobe.sqlite" ../tests/fixtures/live-seed.sql)
 (cd go && go build -o bin/internet-health ./cmd/internet-health)
 PORT=${PORT:-18093}
 NETPROBE_TEST_MODE=1 NETPROBE_FAKE_NOW=1700002000 DB_PATH="$DIR/netprobe.sqlite" WEB_PORT=$PORT APP_TIMEZONE=UTC HOME="$DIR" go/bin/internet-health serve >"$DIR/go.log" 2>&1 &

@@ -4,7 +4,7 @@
 
 Internet Health is one static Go program (`go/`) built by this repository's `Dockerfile` into an image on an empty `scratch` base, together with the single-file page.
 `.github/workflows/ci.yml` runs the tests and builds/starts the image; a version tag runs `release.yml` (checks, tests, build, smoke test with a rollback to the previous
-image, publish to GHCR, GitHub Release); Dependabot proposes newer Go modules and base digests weekly. The project started as a fork of NetProbe_Python (`upstream/`);
+image, publish to GHCR, GitHub Release). The project started as a fork of NetProbe_Python (`upstream/`);
 the Python server of 1.x is in the git history up to the tag `v2.0.2`.
 
 | Path | Runs | Role |
@@ -82,7 +82,7 @@ neither takes the message away from the other. The token lives only in `/data/te
 - `go/internal/*/*_test.go` — unit tests per package, run with the race detector in CI; `monitor` replays 13 failure scenarios (each also with a restart in the middle) on a virtual clock
   (`tests/golden/scenarios.json`) through the real state machine and message composer, `tests/golden/*.json` pin the score, schedule and speedtest message texts.
 - `tests/run_go_live.sh` + `tests/test_go_live.cjs` — the real Go server on an invented history (`tests/fixtures/live-seed.sql`), driven by a browser.
-- `tests/test_notify_bridge.py` — the real Bash bridge against a fixture HTTP server and a fake `notify`.
-- `tests/test_release.py`, `tests/test_unraid_plugin.py` — the release script and the Unraid plugin build.
+- `go/internal/bridge` — the real Bash bridge against a fixture HTTP server and a fake `notify`.
+- `go/cmd/release`, `go/cmd/build-plugin` — the release tool and the Unraid plugin build, each with its tests.
 - `tests/test_ui.cjs`, `test_mobile_nav.cjs`, `test_speedtest_ui.cjs` — Playwright: behaviour, both styles, both colour schemes, narrow layout, WCAG AA contrast.
 - `scripts/smoke-image.sh` — starts the built image on an empty folder, then the previous release on the same data (the rollback path).

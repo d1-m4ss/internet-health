@@ -2,9 +2,7 @@ package store
 
 import (
 	"database/sql"
-	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -28,20 +26,22 @@ func count(t *testing.T, db *sql.DB, table string) int {
 	return n
 }
 
-// The database written by the Python code (tests/fixture_db.py, the upstream schema without indexes, extension tables
+// The database written by the 1.x (Python) code (tests/fixtures/python-1x.sql: the upstream schema without indexes, extension tables
 // or the newer columns) opens without losing a row.
 func TestOpenPythonFixture(t *testing.T) {
-	py := os.Getenv("PYTHON")
-	if py == "" {
-		t.Skip("set PYTHON to a python that can run tests/fixture_db.py")
+	path := filepath.Join(t.TempDir(), "netprobe.sqlite")
+	script, err := os.ReadFile("../../../tests/fixtures/python-1x.sql")
+	if err != nil {
+		t.Fatal(err)
 	}
-	dir := t.TempDir()
-	path := filepath.Join(dir, "netprobe.sqlite")
-	tests, _ := filepath.Abs("../../../tests")
-	code := fmt.Sprintf("import sys; sys.path.insert(0, %q); from fixture_db import make_database; make_database(%q)", tests, path)
-	if out, err := exec.Command(py, "-c", code).CombinedOutput(); err != nil {
-		t.Fatalf("fixture: %v %s", err, out)
+	raw, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
 	}
+	if _, err := raw.Exec(string(script)); err != nil {
+		t.Fatalf("fixture: %v", err)
+	}
+	raw.Close()
 	s, err := Open(path)
 	if err != nil {
 		t.Fatal(err)

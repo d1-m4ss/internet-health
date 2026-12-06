@@ -5,7 +5,6 @@
 3. Run everything before opening a pull request:
    ```sh
    cd go && make test
-   python3 -m unittest discover -s tests                   # release script, Unraid plugin, notification bridge
    CHROME_PATH=/path/to/chrome node tests/test_ui.cjs     # or: npx playwright install chromium
    CHROME_PATH=/path/to/chrome node tests/test_mobile_nav.cjs
    CHROME_PATH=/path/to/chrome node tests/test_speedtest_ui.cjs
@@ -28,7 +27,7 @@ Versions follow [semver](https://semver.org): `1.2.3`. The version lives in one 
 under `## Unreleased` in the CHANGELOG as you work.
 
 1. Wait for a green CI on `main`.
-2. `python3 scripts/release.py release 1.2.3 --dry-run` shows the plan; without `--dry-run` it runs the Go tests, sets the version,
+2. `cd go && go run ./cmd/release release 1.2.3 --dry-run` shows the plan; without `--dry-run` it runs the Go tests, sets the version,
    turns *Unreleased* into `## 1.2.3 — <date>`, commits `Release 1.2.3`, tags `v1.2.3` and starts `1.2.4-dev` in a second commit.
 3. `git push origin main v1.2.3` — the tag runs `.github/workflows/release.yml`: it checks that tag, code version and CHANGELOG agree, runs
    the tests, builds the image, checks the pinned base, starts the image on an empty folder, publishes

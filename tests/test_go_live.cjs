@@ -4,6 +4,16 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const base = process.argv[2] || process.env.NETPROBE_URL;
 if (!base) throw new Error('usage: node tests/test_go_live.cjs <base url>');
+// page.waitForFunction does not wait for an async predicate (the Promise counts as true), so poll from here.
+async function until(page, predicate, what, timeout = 10000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await page.evaluate(predicate)) return;
+    await page.waitForTimeout(100);
+  }
+  throw new Error('timed out waiting for: ' + what);
+}
+
 (async () => {
   const browser = await chromium.launch({headless: true, ...(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {})});
   try {
@@ -34,11 +44,11 @@ if (!base) throw new Error('usage: node tests/test_go_live.cjs <base url>');
     await page.waitForSelector('#settingsFields:not([disabled])', {timeout: 10000});
     await page.fill('#loss_pct', '7');
     await page.click('#settingsForm button[type=submit]');
-    await page.waitForFunction(async () => (await (await fetch('/api/settings')).json()).settings?.loss_pct === 7 || (await (await fetch('/api/settings')).json()).loss_pct === 7, null, {timeout: 10000});
+    await until(page, async () => { const s = await (await fetch('/api/settings')).json(); return (s.settings?.loss_pct ?? s.loss_pct) === 7; }, 'the threshold is saved');
     // backup: create one and see it listed
     await page.waitForSelector('#bkCreate:not([disabled])', {timeout: 10000});
     await page.click('#bkCreate');
-    await page.waitForFunction(async () => { const b = await (await fetch('/api/backups')).json(); return b.backups.length >= 1 && !b.running; }, null, {timeout: 30000});
+    await until(page, async () => { const b = await (await fetch('/api/backups')).json(); return b.backups.length >= 1 && !b.running; }, 'the backup is listed', 30000);
     const dl = await page.evaluate(async () => { const b = (await (await fetch('/api/backups')).json()).backups[0];
       const r = await fetch('/api/backups/' + b.name); return [r.status, (await r.arrayBuffer()).byteLength, b.bytes]; });
     assert.equal(dl[0], 200); assert.equal(dl[1], dl[2], 'the download is the whole file');

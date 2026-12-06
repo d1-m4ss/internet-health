@@ -1,7 +1,7 @@
 name: Release
 
 # Publishes a version: the container image on GitHub Container Registry and a GitHub Release with the CHANGELOG notes.
-# Start it with scripts/release.py (see CONTRIBUTING.md): it sets the version, cuts the CHANGELOG, commits and tags;
+# Start it with `go run ./cmd/release` (see CONTRIBUTING.md): it sets the version, cuts the CHANGELOG, commits and tags;
 # pushing the tag (git push origin main v1.2.3) runs this workflow.
 on:
   push:
@@ -16,19 +16,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: The tag, the version in the code and the CHANGELOG agree
-        run: python3 scripts/release.py check-tag "$GITHUB_REF_NAME"
       - uses: actions/setup-go@v6
         with:
           go-version-file: go/go.mod
+      - name: The tag, the version in the code and the CHANGELOG agree
+        run: cd go && go run ./cmd/release check-tag "$GITHUB_REF_NAME"
       - name: Copy the page into the Go sources (the copy is not in git)
         run: cd go && make sync-web
       - name: Go vet and tests (race detector)
-        env:
-          PYTHON: python3   # one Go test builds a database with tests/fixture_db.py (standard library only)
         run: cd go && go vet ./... && go test -race -count=1 ./...
-      - name: Release script tests
-        run: python3 -m unittest tests.test_release -q
 
       - name: Build the image
         run: |
@@ -51,6 +47,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 scripts/release.py notes "$VERSION" > notes.md
+          (cd go && go run ./cmd/release notes "$VERSION") > notes.md
           printf '\nImage: `%s:%s`\n' "$IMAGE" "$VERSION" >> notes.md
           gh release create "$GITHUB_REF_NAME" --title "Internet Health $VERSION" --notes-file notes.md --verify-tag

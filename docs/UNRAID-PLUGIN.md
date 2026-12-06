@@ -13,13 +13,13 @@ It does not install, start or update the container, and removing it leaves the c
 ## Build
 
 ```sh
-python scripts/build-plugin.py          # writes dist/internet-health.plg (not committed)
+(cd go && go run ./cmd/build-plugin)   # writes dist/internet-health.plg (not committed)
 ```
 
 The bridge, cron file, template and install / remove scripts are embedded with their SHA-256, so the plugin needs no other download. The
 plugin version is the first `###YYYY.MM.DD` heading of `unraid-plugin/CHANGES.txt` (Unraid compares versions as text). **Bump it, with a note,
 whenever a file inside the plugin changes** (`src/netprobe-unraid-notify.sh`, `scripts/netprobe-notify.cron`, `docs/unraid/internet-health.xml`,
-`unraid-plugin/*.sh`); otherwise users never see the update. `tests/test_unraid_plugin.py` checks the embedded text, the hashes and what the
+`unraid-plugin/*.sh`); otherwise users never see the update. `go/cmd/build-plugin/main_test.go` (`cd go && go test ./cmd/build-plugin`) checks the embedded text, the hashes and what the
 install / remove scripts do to a scratch `/boot`.
 
 ## What is not done yet (decisions for the owner)
@@ -29,7 +29,7 @@ install / remove scripts do to a scratch `/boot`.
   and *Remove*. Unconfirmed: that Unraid's `<SHA256>` check accepts the embedded text byte for byte (a mismatch fails the install visibly),
   and that `min="6.9.0"` is right.
 - **Where the `.plg` is served from.** `pluginURL` points at `unraid-plugin/internet-health.plg` on `main`, so publishing means committing the
-  built file there (`python scripts/build-plugin.py --out unraid-plugin/internet-health.plg`) in the same commit as the change. The other
+  built file there (`cd go && go run ./cmd/build-plugin --out unraid-plugin/internet-health.plg`) in the same commit as the change. The other
   option is a release asset: attach `dist/internet-health.plg` in `release.yml` and set `--plugin-url` to
   `https://github.com/d1-m4ss/internet-health/releases/latest/download/internet-health.plg`. Nothing in `release.yml` builds or publishes it now.
 - **Community Apps.** To be listed, CA needs the plugin's XML entry in a template repository of its own and a support thread on the Unraid
