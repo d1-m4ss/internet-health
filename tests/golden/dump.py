@@ -72,7 +72,37 @@ def scenario_outputs():
     return out
 
 
+def schedule_cases():
+    """schedule_slots and next_cleanup of the real extension around DST changes (every zone, many instants)."""
+    import random
+    import tempfile
+    from datetime import datetime, timezone
+    from netprobe_extensions import Extension
+    zones = ["UTC", "Europe/Berlin", "America/New_York", "Australia/Lord_Howe", "Asia/Kolkata", "America/Sao_Paulo", "Pacific/Apia",
+             "Europe/Kyiv", "America/St_Johns", "Africa/Casablanca"]
+    times = [["03:00"], ["02:30"], ["01:30", "02:30", "03:30"], ["00:00", "23:59"], ["02:00", "03:00", "04:00", "05:00"]]
+    rnd = random.Random(11)
+    out = []
+    with tempfile.TemporaryDirectory() as tmp:
+        ext = Extension(os.path.join(tmp, "n.sqlite"), tmp)
+        for zone in zones:
+            os.environ["APP_TIMEZONE"] = zone
+            instants = [int(datetime(y, m, d, h, 30, tzinfo=timezone.utc).timestamp())
+                        for (y, m, d) in ((2024, 3, 10), (2024, 3, 31), (2024, 10, 27), (2024, 11, 3), (2024, 4, 7), (2024, 10, 6), (2024, 3, 30), (2024, 10, 26))
+                        for h in (0, 1, 2, 3, 5, 8, 20)]
+            instants += [rnd.randrange(1_700_000_000, 1_760_000_000) for _ in range(25)]
+            for now in instants:
+                t = rnd.choice(times)
+                state = rnd.choice([{}, {"armed_at": now - rnd.randrange(0, 40000)}, {"last": {"ts": now - rnd.randrange(0, 90000)}}])
+                ext._write_settings(state, ext.cleanup_path)
+                ext._write_settings(dict(__import__("netprobe_extensions").PREFS_DEFAULTS, history_retention_days=30), ext.prefs_path)
+                out.append(dict(zone=zone, times=t, now=now, state=state, slots=ext.schedule_slots(t, now), next_cleanup=ext.next_cleanup(now)))
+    os.environ.pop("APP_TIMEZONE", None)
+    return out
+
+
 if __name__ == "__main__":
+    write("schedule", schedule_cases())
     write("compute_score", score_cases())
     (OUT / "scenarios.json").write_text(json.dumps(scenario_outputs(), separators=(",", ":"), sort_keys=True) + "\n")
     print("scenarios.json written")

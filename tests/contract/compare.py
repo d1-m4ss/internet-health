@@ -37,6 +37,70 @@ def fetch(port, path):
         return exc.code, dict(exc.headers), exc.read()
 
 
+def request(port, step, key):
+    headers = {"Accept-Encoding": "identity"}
+    for k, v in step.get("hdr", {}).items():
+        headers[k] = v.replace("PORT", str(port))
+    if step.get("ct"):
+        headers["Content-Type"] = step["ct"]
+    if step.get("key"):
+        headers["X-NetProbe-Notify-Key"] = key if step["key"] == "good" else "wrong-key"
+    data = None
+    if "raw" in step:
+        data = step["raw"].encode()
+    elif "body" in step:
+        data = json.dumps(step["body"]).encode()
+    elif step["m"] == "POST":
+        data = b""
+    req = urllib.request.Request("http://127.0.0.1:%d%s" % (port, step["path"]), data=data, method=step["m"], headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return r.status, dict(r.headers), r.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, dict(exc.headers), exc.read()
+
+
+STATE_FILES = ("alert-settings.json", "netprobe-prefs.json")
+
+
+def run_posts(args, tmp, top, anywhere):
+    """The same request sequence on both servers: every answer, then the settings files, must be identical."""
+    steps = json.loads((HERE / "posts.json").read_text())
+    keys = {n: (tmp / n / "notify-token").read_text().strip() for n in ("py", "go")}
+    bad = 0
+    for i, step in enumerate(steps):
+        py = request(args.py_port, step, keys["py"])
+        go = request(args.go_port, step, keys["go"])
+        problem = compare_one(step["path"], py, go, top, anywhere)
+        if not problem and py[2] != go[2] and py[1].get("Content-Type", "").startswith("text/html"):
+            problem = "html body differs:\n  python: %r\n  go:     %r" % (py[2][:300], go[2][:300])
+        if not problem:
+            for path in ("/api/settings", "/api/prefs"):
+                problem = compare_one(path, fetch(args.py_port, path), fetch(args.go_port, path), top, anywhere)
+                if problem:
+                    problem = "state after the step, %s: %s" % (path, problem)
+                    break
+        if not problem:
+            for name in STATE_FILES + ("history-cleanup.json",):
+                a, b = tmp / "py" / name, tmp / "go" / name
+                if a.exists() != b.exists():
+                    problem = "%s exists on one side only" % name
+                elif a.exists():
+                    if name in STATE_FILES and a.read_bytes() != b.read_bytes():
+                        problem = "%s differs:\n  python: %r\n  go:     %r" % (name, a.read_bytes(), b.read_bytes())
+                    elif name not in STATE_FILES and json.loads(a.read_text()) != json.loads(b.read_text()):
+                        problem = "%s differs: %s vs %s" % (name, a.read_text(), b.read_text())
+                if problem:
+                    break
+        label = "step %d %s %s %s" % (i, step["m"], step["path"], json.dumps(step.get("body", step.get("raw")))[:80])
+        if problem:
+            bad += 1
+            print("MISMATCH %s\n  %s" % (label, problem))
+        else:
+            print("ok       %s -> %s" % (label, py[0]))
+    return bad
+
+
 def wait_up(port, proc, name):
     for _ in range(100):
         if proc.poll() is not None:
@@ -162,6 +226,8 @@ def main():
             else:
                 ok += 1
                 print("ok       " + path)
+        if not args.only:
+            bad += run_posts(args, tmp, top, anywhere)
         print("\n%d ok, %d mismatched, %d pending" % (ok, bad, pending))
         return 1 if bad else 0
     finally:

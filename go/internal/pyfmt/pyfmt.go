@@ -127,3 +127,6 @@ func CSVSafe(v string) string {
 	}
 	return v
 }
+
+// HTMLEscape is markupsafe.escape (what werkzeug puts into error pages).
+func HTMLEscape(s string) string { return html.EscapeString(s) }

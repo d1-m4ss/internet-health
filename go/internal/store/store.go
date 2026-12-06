@@ -176,11 +176,13 @@ func (s *Store) migrate() error {
 
 // Bytes is the size of the database file (the WAL is not counted, like os.path.getsize in Python).
 func (s *Store) Bytes() int64 {
-	st, err := os.Stat(s.Path)
-	if err != nil {
-		return 0
+	var total int64
+	for _, p := range []string{s.Path, s.Path + "-wal"} { // db_bytes: the database and its write-ahead log
+		if st, err := os.Stat(p); err == nil {
+			total += st.Size()
+		}
 	}
-	return st.Size()
+	return total
 }
 
 // BackupInto writes a consistent copy with VACUUM INTO (the target must not exist).

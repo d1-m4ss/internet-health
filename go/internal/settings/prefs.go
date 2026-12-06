@@ -20,7 +20,7 @@ var (
 	RetentionChoices   = []int{0, 7, 30, 90, 180, 365}
 	WANCheckChoices    = []int{0, 1, 15}
 	SpeedDropChoices   = []int{0, 20, 30, 50}
-	timeOfDay          = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
+	timeOfDay          = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d\n?$`) // Python: $ also matches before a final newline
 )
 
 // SpeedtestTimesMax is SPEEDTEST_TIMES_MAX.
@@ -178,7 +178,11 @@ func (f PrefsFile) Load() (Prefs, error) {
 	if err != nil {
 		return DefaultPrefs(), err
 	}
-	raw = bytes.ReplaceAll(raw, []byte(`"speedtest_service": "python"`), []byte(`"speedtest_service": "fast"`))
+	var probe map[string]json.RawMessage
+	if json.Unmarshal(raw, &probe) == nil && string(probe["speedtest_service"]) == `"python"` {
+		probe["speedtest_service"] = json.RawMessage(`"fast"`) // the engine is gone; written back with the next save
+		raw, _ = json.Marshal(probe)
+	}
 	p, err := ParsePrefsPatch(raw, DefaultPrefs())
 	if err != nil {
 		return DefaultPrefs(), err

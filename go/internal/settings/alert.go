@@ -26,6 +26,8 @@ type Alert struct {
 	ConfirmSamples  int
 	RecoverySamples int
 	Turbo           bool
+	// Lit keeps how a number was written (5 or 5.0): Python writes back what json.loads produced (int or float).
+	Lit map[string]string
 }
 
 // DefaultAlert is DEFAULTS.
@@ -53,6 +55,10 @@ func ParseAlertPatch(raw []byte, base Alert) (Alert, map[string]bool, error) {
 		return base, nil, fmt.Errorf("%w: Unknown or invalid settings", ErrInvalid) // json.loads: "Extra data"
 	}
 	out := base
+	out.Lit = map[string]string{}
+	for k, v := range base.Lit {
+		out.Lit[k] = v
+	}
 	present := map[string]bool{}
 	known := map[string]bool{}
 	for _, k := range alertKeys {
@@ -105,6 +111,11 @@ func ParseAlertPatch(raw []byte, base Alert) (Alert, map[string]bool, error) {
 			if !ok || err != nil || math.IsInf(f, 0) || math.IsNaN(f) || !(f > 0 && f <= limit) {
 				return base, nil, fmt.Errorf("%w: %s must be a finite positive number", ErrInvalid, k)
 			}
+			if isInt(n) {
+				out.Lit[k] = strings.TrimPrefix(string(n), "+")
+			} else {
+				delete(out.Lit, k)
+			}
 			switch k {
 			case "loss_pct":
 				out.LossPct = f
@@ -155,8 +166,8 @@ func (f AlertFile) Effective() Alert {
 func (f AlertFile) Write(a Alert) error {
 	var b strings.Builder
 	b.WriteString("{\n")
-	vals := []string{boolText(a.Enabled), pyfmt.Float(a.LossPct), pyfmt.Float(a.LatencyMS), pyfmt.Float(a.JitterMS), pyfmt.Float(a.DNSMS),
-		fmt.Sprint(a.ConfirmSamples), fmt.Sprint(a.RecoverySamples), boolText(a.Turbo)}
+	vals := []string{boolText(a.Enabled), a.num("loss_pct", a.LossPct), a.num("latency_ms", a.LatencyMS), a.num("jitter_ms", a.JitterMS),
+		a.num("dns_ms", a.DNSMS), fmt.Sprint(a.ConfirmSamples), fmt.Sprint(a.RecoverySamples), boolText(a.Turbo)}
 	for i, k := range alertKeys {
 		sep := ","
 		if i == len(alertKeys)-1 {
@@ -249,4 +260,76 @@ func KeyOrder(raw []byte) []string {
 			}
 		}
 	}
+}
+
+func (a Alert) num(key string, v float64) string {
+	if lit, ok := a.Lit[key]; ok {
+		return lit
+	}
+	return pyfmt.Float(v)
+}
+
+// Values is the settings object of the API (numbers keep their int/float spelling).
+func (a Alert) Values() map[string]any {
+	return map[string]any{"enabled": a.Enabled, "loss_pct": json.Number(a.num("loss_pct", a.LossPct)),
+		"latency_ms": json.Number(a.num("latency_ms", a.LatencyMS)), "jitter_ms": json.Number(a.num("jitter_ms", a.JitterMS)),
+		"dns_ms": json.Number(a.num("dns_ms", a.DNSMS)), "confirm_samples": a.ConfirmSamples,
+		"recovery_samples": a.RecoverySamples, "turbo": a.Turbo}
+}
+
+// SameThresholds is false when a threshold or count differs (the switches do not count).
+func (a Alert) SameThresholds(b Alert) bool {
+	return a.LossPct == b.LossPct && a.LatencyMS == b.LatencyMS && a.JitterMS == b.JitterMS && a.DNSMS == b.DNSMS &&
+		a.ConfirmSamples == b.ConfirmSamples && a.RecoverySamples == b.RecoverySamples
+}
+
+// CleanJSON prepares a request or file body for the strict decoder the way Python's json.loads would read it: a UTF-8
+// byte order mark is skipped and the bare NaN / Infinity / -Infinity tokens (which Python accepts and every validator
+// then rejects) become a string no validator accepts. ok=false: Python would not parse it either.
+func CleanJSON(raw []byte) ([]byte, bool) {
+	raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
+	if json.Valid(raw) {
+		return raw, true
+	}
+	var out bytes.Buffer
+	inStr := false
+	for i := 0; i < len(raw); {
+		c := raw[i]
+		if inStr {
+			out.WriteByte(c)
+			if c == '\\' && i+1 < len(raw) {
+				out.WriteByte(raw[i+1])
+				i += 2
+				continue
+			}
+			if c == '"' {
+				inStr = false
+			}
+			i++
+			continue
+		}
+		if c == '"' {
+			inStr = true
+			out.WriteByte(c)
+			i++
+			continue
+		}
+		matched := false
+		for _, tok := range []string{"-Infinity", "Infinity", "NaN"} {
+			if bytes.HasPrefix(raw[i:], []byte(tok)) {
+				out.WriteString(`"\u0000nan"`)
+				i += len(tok)
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			out.WriteByte(c)
+			i++
+		}
+	}
+	if json.Valid(out.Bytes()) {
+		return out.Bytes(), true
+	}
+	return nil, false
 }

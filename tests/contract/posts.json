@@ -1,0 +1,704 @@
+[
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"loss_pct": 5
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"latency_ms": 120.5,
+"confirm_samples": 3
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"enabled": false
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"turbo": true,
+"enabled": true
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"loss_pct": 0
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"loss_pct": 101
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"loss_pct": true
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"confirm_samples": 2.0
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"confirm_samples": 21
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"enabled": 1
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"nope": 1
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"raw": "[]"
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"raw": "null"
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"raw": "{bad"
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"raw": ""
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"raw": "{\"loss_pct\": NaN}"
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"raw": "{\"enabled\": false}}"
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"raw": "{\"dns_ms\": 1e2}"
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"raw": "{\"jitter_ms\": 7, \"jitter_ms\": 8.5}"
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"raw": "\ufeff{\"dns_ms\": 300}"
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "text/plain",
+"body": {
+"dns_ms": 300
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": null,
+"body": {
+"dns_ms": 300
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/vnd.x+json",
+"body": {
+"dns_ms": 301
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "Application/JSON; charset=utf-8",
+"body": {
+"dns_ms": 300
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {},
+"ct": "application/json",
+"body": {
+"dns_ms": 300
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings",
+"Origin": "http://evil.example"
+},
+"ct": "application/json",
+"body": {
+"dns_ms": 300
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings",
+"Origin": "http://127.0.0.1:PORT"
+},
+"ct": "application/json",
+"body": {
+"dns_ms": 302
+}
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings",
+"Origin": "null"
+},
+"ct": "application/json",
+"body": {
+"dns_ms": 303
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"speedtest_service": "ookla"
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"speedtest_schedule": "daily",
+"speedtest_times": [
+"03:00",
+"15:30"
+]
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"speedtest_schedule": "interval",
+"speedtest_interval_h": 12
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"history_retention_days": 30
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"history_retention_days": 31
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"speedtest_times": [
+"24:00"
+]
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"speedtest_times": [
+"03:00",
+"03:00"
+]
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"speedtest_times": [
+"03:00\n"
+]
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"speedtest_times": []
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"speedtest_interval_h": true
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"speedtest_interval_h": 0
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"wan_check_min": 5
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"wan_check_min": 0,
+"show_public_ip": true
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"speedtest_drop_pct": 20,
+"speedtest_notify": true
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"show_public_ip": "yes"
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"unknown": 1
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"raw": "3"
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"speedtest_service": "python"
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"speedtest_service": [
+"x"
+]
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"notify_unraid": false
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"notify_unraid": true
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"history_retention_days": 0
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"speedtest_schedule": "off"
+}
+},
+{
+"m": "POST",
+"path": "/api/prefs",
+"hdr": {},
+"ct": "application/json",
+"body": {
+"x": 1
+}
+},
+{
+"m": "GET",
+"path": "/api/notifications/pending",
+"hdr": {},
+"ct": "application/json"
+},
+{
+"m": "GET",
+"path": "/api/notifications/pending",
+"hdr": {},
+"ct": "application/json",
+"key": "bad"
+},
+{
+"m": "GET",
+"path": "/api/notifications/pending",
+"hdr": {},
+"ct": "application/json",
+"key": "good"
+},
+{
+"m": "POST",
+"path": "/api/notifications/1/ack",
+"hdr": {},
+"ct": null,
+"key": "good"
+},
+{
+"m": "POST",
+"path": "/api/notifications/1/ack",
+"hdr": {},
+"ct": null,
+"key": "bad"
+},
+{
+"m": "POST",
+"path": "/api/notifications/999999/ack",
+"hdr": {},
+"ct": null,
+"key": "good"
+},
+{
+"m": "POST",
+"path": "/api/notifications/abc/ack",
+"hdr": {},
+"ct": null,
+"key": "good"
+},
+{
+"m": "POST",
+"path": "/api/notifications/-1/ack",
+"hdr": {},
+"ct": null,
+"key": "good"
+},
+{
+"m": "GET",
+"path": "/api/notifications/pending",
+"hdr": {},
+"ct": "application/json",
+"key": "good"
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"enabled": false
+}
+},
+{
+"m": "GET",
+"path": "/api/notifications/pending",
+"hdr": {},
+"ct": "application/json",
+"key": "good"
+},
+{
+"m": "POST",
+"path": "/api/settings",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"enabled": true
+}
+},
+{
+"m": "GET",
+"path": "/api/nothing",
+"hdr": {},
+"ct": null
+},
+{
+"m": "POST",
+"path": "/api/about",
+"hdr": {},
+"ct": null
+},
+{
+"m": "GET",
+"path": "/api/settings/x",
+"hdr": {},
+"ct": null
+},
+{
+"m": "DELETE",
+"path": "/api/settings",
+"hdr": {},
+"ct": null
+}
+]

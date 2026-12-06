@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/d1-m4ss/internet-health/internal/health"
 	"github.com/d1-m4ss/internet-health/internal/history"
 	"github.com/d1-m4ss/internet-health/internal/logbuf"
+	"github.com/d1-m4ss/internet-health/internal/settings"
 	"github.com/d1-m4ss/internet-health/internal/store"
 	"github.com/d1-m4ss/internet-health/internal/version"
 	"github.com/d1-m4ss/internet-health/internal/web"
@@ -25,6 +27,11 @@ type Deps struct {
 	Now     func() time.Time
 	Store   *store.Store
 	History *history.Reader
+
+	Settings         *settings.Manager
+	Token            string
+	ProcessStartedAt int64
+	TurboAvailable   func() bool
 }
 
 // JSON writes v like Flask's jsonify (compact, keys sorted for maps, newline at the end).
@@ -74,8 +81,11 @@ func New(d Deps) http.Handler {
 	})
 	if d.Store != nil {
 		d.registerHistory(mux)
+		if d.Settings != nil {
+			d.registerSettings(mux)
+		}
 	}
-	return Robust(Compress(mux))
+	return Robust(Compress(werkzeugErrors(mux)))
 }
 
 func configView(d Deps) map[string]any {
@@ -102,4 +112,25 @@ func configView(d Deps) map[string]any {
 		"speedtest_backends_available": map[string]bool{"fast": true, "cloudflare": true, "ookla": true},
 		"live_log_poll_seconds":        c.LiveLogPollSeconds, "db_engine": "sqlite",
 	}
+}
+
+// werkzeugErrors answers unknown paths and wrong methods with the HTML pages Flask sends.
+func werkzeugErrors(mux *http.ServeMux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h, pattern := mux.Handler(r)
+		if pattern != "" {
+			mux.ServeHTTP(w, r) // sets the path values of the matched pattern
+			return
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		if rec.Code == http.StatusMethodNotAllowed {
+			if allow := rec.Header().Get("Allow"); allow != "" {
+				w.Header().Set("Allow", allow)
+			}
+			htmlError(w, 405, "Method Not Allowed", "The method is not allowed for the requested URL.")
+			return
+		}
+		htmlError(w, 404, "Not Found", "The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.")
+	})
 }

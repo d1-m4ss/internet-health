@@ -77,12 +77,19 @@ func serve(cfg config.Config) {
 	}
 	logger.Info("Database: SQLite (DB_PATH=" + cfg.DBPath + ")")
 	hs := health.New(now())
+	dataDir := filepath.Dir(cfg.DBPath)
+	mgr := settings.NewManager(dataDir, st, now)
+	if err := mgr.Alert.EnsureDefaults(); err != nil {
+		logger.Error("cannot write alert-settings.json: " + err.Error())
+	}
+	token, err := settings.LoadToken(dataDir)
+	if err != nil {
+		logger.Error("notification token: " + err.Error())
+		os.Exit(1)
+	}
 	if os.Getenv("NETPROBE_TEST_MODE") != "1" { // the contract and scenario tests run without any background work
 		th := probe.Thresholds{Loss: cfg.ThresholdLoss, Latency: cfg.ThresholdLatency, Jitter: cfg.ThresholdJitter, DNS: cfg.ThresholdDNS}
-		alertFile := settings.NewAlertFile(filepath.Dir(cfg.DBPath))
-		if err := alertFile.EnsureDefaults(); err != nil {
-			logger.Error("cannot write alert-settings.json: " + err.Error())
-		}
+		alertFile := mgr.Alert
 		gw := probe.DefaultGateway()
 		mon, err := monitor.New(&monitor.Monitor{Store: st, Settings: alertFile.Effective, Clock: probe.SystemClock{}, Roles: monitor.NotificationRoles(cfg, gw)})
 		if err != nil {
@@ -98,7 +105,8 @@ func serve(cfg config.Config) {
 		go cycle.Loop(context.Background(), gw, nil)
 	}
 	h := api.New(api.Deps{Config: cfg, Health: hs, Logs: buf, Gateway: probe.DefaultGateway, Now: now, Store: st,
-		History: &history.Reader{Store: st, Now: func() int64 { return now().Unix() }}})
+		History:  &history.Reader{Store: st, Now: func() int64 { return now().Unix() }},
+		Settings: mgr, Token: token, ProcessStartedAt: now().Unix()})
 	srv := &http.Server{Addr: fmt.Sprintf("0.0.0.0:%d", cfg.WebPort), Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	if err := srv.ListenAndServe(); err != nil {
 		logger.Error("server stopped: " + err.Error())
