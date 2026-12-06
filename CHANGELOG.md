@@ -5,6 +5,9 @@ The project is called **Internet Health** (formerly “Internet Pulse” in 1.0.
 
 ## Unreleased
 
+- This is the Go release (see 2.0.0 below). The `v2.0.0` tag was pushed with a publish workflow that GitHub rejected (a colon in a step name), so it has no image and no
+  GitHub Release; 2.0.1 is the same code with the workflow fixed. Use `2.0.1` or `latest`.
+
 ## 2.0.0 — 2026-12-06
 
 - **The server is now one static Go program (2.0.0).** The image is built `FROM scratch` (about 20 MB instead of 142 MB) and the container needs several times less memory

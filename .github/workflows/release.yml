@@ -44,7 +44,7 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           docker build --build-arg VERSION="$VERSION" --build-arg REVISION="$GITHUB_SHA" \
             -t "$IMAGE:$VERSION" -t "$IMAGE:${VERSION%.*}" -t "$IMAGE:latest" .
-      - name: Smoke test (empty data folder, then the 1.5.1 image on the same data: the rollback path)
+      - name: Smoke test (empty data folder, then the 1.5.1 image on the same data - the rollback path)
         run: bash scripts/smoke-image.sh "$IMAGE:$VERSION" --rollback ghcr.io/d1-m4ss/internet-health:1.5.1
 
       - name: Publish the image (X.Y.Z, X.Y and latest)
