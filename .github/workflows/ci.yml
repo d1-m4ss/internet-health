@@ -36,6 +36,33 @@ jobs:
           node tests/test_mobile_nav.cjs
           node tests/test_speedtest_ui.cjs
 
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go/go.mod
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Vet and tests (race detector)
+        run: cd go && go vet ./... && go test -race -count=1 ./...
+      - name: Contract - the Go binary against the Python app on copies of one database
+        run: |
+          (cd go && CGO_ENABLED=0 go build -o bin/internet-health ./cmd/internet-health)
+          python tests/contract/compare.py
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Live browser test against the Go server
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          sh tests/run_go_live.sh
+
   image:
     runs-on: ubuntu-latest
     steps:
@@ -43,4 +70,4 @@ jobs:
       - name: Build the image (this pulls the pinned base)
         run: docker build --build-arg REVISION="$GITHUB_SHA" -t internet-health:ci .
       - name: Start the image on an empty data folder
-        run: bash scripts/smoke-image.sh internet-health:ci
+        run: bash scripts/smoke-image.sh internet-health:ci --rollback ghcr.io/d1-m4ss/internet-health:1.5.1

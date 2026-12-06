@@ -1,7 +1,7 @@
 # only these files go into the image (see the Dockerfile)
 *
-!requirements.txt
-!src/app.py
-!src/netprobe_extensions.py
+!go/go.mod
+!go/go.sum
+!go/cmd
+!go/internal
 !src/index.html
-!src/docker-entrypoint.sh

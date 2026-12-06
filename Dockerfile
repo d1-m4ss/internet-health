@@ -1,33 +1,28 @@
-# Internet Health: monitoring with a web page, Speedtest (Fast.com, Cloudflare) and Telegram alerts.
-# It started as a fork of NetProbe_Python (MIT, see THIRD_PARTY_NOTICES.md) and is built from source on a pinned base image.
-# The base (Debian 13, Python 3.14) is pinned by digest; Dependabot proposes newer digests and package versions.
-FROM python:3.14-slim@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+# Internet Health: monitoring with a web page, Speedtest (Fast.com, Cloudflare, Ookla) and Telegram alerts.
+# It started as a fork of NetProbe_Python (MIT, see THIRD_PARTY_NOTICES.md). Since 2.0.0 it is one static Go binary in an
+# image made FROM scratch: the same environment variables, the same /data folder, the same port as the Python image.
+FROM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+RUN apk add --no-cache ca-certificates
+WORKDIR /src
+COPY go/go.mod go/go.sum ./
+RUN go mod download
+COPY go/ ./
+# the page is embedded: the file the Python image used to ship is the one that goes in
+COPY src/index.html internal/web/index.html
+ARG VERSION=dev
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOARCH=${TARGETARCH:-amd64} go build -trimpath -ldflags="-s -w" -o /out/internet-health ./cmd/internet-health \
+ && mkdir -p /out/tmp && chmod 1777 /out/tmp
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    DEBIAN_FRONTEND=noninteractive
+FROM scratch
+# CA certificates (Fast.com, IP lookups, Telegram, the Ookla CLI download); /tmp is the HOME of the Ookla CLI
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=build /out/tmp /tmp
+COPY --from=build /out/internet-health /internet-health
 
-# ping (the probes), ip (the default gateway), the CA certificates (Fast.com, IP lookups, Telegram)
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates iputils-ping iproute2 \
- && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-COPY src/app.py /app/app.py
-COPY src/netprobe_extensions.py /app/netprobe_extensions.py
-COPY src/index.html /app/templates/index.html
-# starts as root only to hand /data to PUID:PGID (default 99:100), then runs the app as that user
-COPY --chmod=755 src/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-
-# One worker only: the probe loop is a thread of the process (a second worker would probe twice). The threads keep
-# the page responsive while a Speedtest runs. Override with -e GUNICORN_CMD_ARGS=... if you must.
 ENV HOME=/tmp \
-    WEB_PORT=8080 \
-    GUNICORN_TIMEOUT=240 \
-    GUNICORN_CMD_ARGS="--threads 4"
+    SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
+    WEB_PORT=8080
 
 ARG VERSION=dev
 ARG REVISION=unknown
@@ -41,7 +36,8 @@ LABEL org.opencontainers.image.title="Internet Health" \
 
 # /api/health answers 503 when the probe loop has stored no cycle for a long time (the web page alone being up is not enough)
 HEALTHCHECK --interval=60s --timeout=8s --start-period=90s --retries=3 \
-  CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/api/health' % os.getenv('WEB_PORT', '8080'), timeout=6)" || exit 1
+  CMD ["/internet-health", "healthcheck"]
 
-ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
-CMD ["sh", "-c", "exec gunicorn -b 0.0.0.0:${WEB_PORT:-8080} --workers 1 --timeout ${GUNICORN_TIMEOUT:-240} --log-level info app:app"]
+# starts as root only to hand /data to PUID:PGID (default 99:100), then runs the server as that user
+ENTRYPOINT ["/internet-health"]
+CMD ["serve"]

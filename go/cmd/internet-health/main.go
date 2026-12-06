@@ -20,6 +20,7 @@ import (
 	"github.com/d1-m4ss/internet-health/internal/logbuf"
 	"github.com/d1-m4ss/internet-health/internal/maint"
 	"github.com/d1-m4ss/internet-health/internal/monitor"
+	"github.com/d1-m4ss/internet-health/internal/privdrop"
 	"github.com/d1-m4ss/internet-health/internal/probe"
 	"github.com/d1-m4ss/internet-health/internal/sched"
 	"github.com/d1-m4ss/internet-health/internal/settings"
@@ -46,6 +47,14 @@ func main() {
 	case "cleanup":
 		os.Exit(cleanupCmd(cfg, os.Args[2:]))
 	case "serve":
+		plan, err := privdrop.Decide(os.Geteuid(), os.Getenv)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(privdrop.ExitBadID)
+		}
+		if code, ran := privdrop.Run(cfg.DBPath, plan, os.Args[1:]); ran {
+			os.Exit(code)
+		}
 		serve(cfg)
 	default:
 		fmt.Fprintln(os.Stderr, "unknown command:", cmd)
