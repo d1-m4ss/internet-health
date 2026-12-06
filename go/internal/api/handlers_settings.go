@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/d1-m4ss/internet-health/internal/pyfmt"
@@ -48,7 +49,7 @@ func isJSONType(ct string) bool {
 		}
 	}
 	mt = lowerTrim(mt)
-	return mt == "application/json" || (len(mt) > 12 && mt[:12] == "application/" && len(mt) > 17 && mt[len(mt)-5:] == "+json")
+	return mt == "application/json" || (strings.HasPrefix(mt, "application/") && strings.HasSuffix(mt, "+json"))
 }
 
 func lowerTrim(s string) string {

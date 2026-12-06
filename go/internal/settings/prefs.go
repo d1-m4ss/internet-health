@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -70,7 +71,8 @@ func ParsePrefsPatch(raw []byte, base Prefs) (Prefs, error) {
 	var m map[string]any
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
-	if err := dec.Decode(&m); err != nil || m == nil || dec.More() {
+	var extra json.RawMessage
+	if err := dec.Decode(&m); err != nil || m == nil || !errors.Is(dec.Decode(&extra), io.EOF) {
 		return base, fmt.Errorf("%w: Unknown or invalid preferences", ErrInvalid)
 	}
 	out := base
@@ -179,7 +181,8 @@ func (f PrefsFile) Load() (Prefs, error) {
 		return DefaultPrefs(), err
 	}
 	var probe map[string]json.RawMessage
-	if json.Unmarshal(raw, &probe) == nil && string(probe["speedtest_service"]) == `"python"` {
+	var legacy string
+	if json.Unmarshal(raw, &probe) == nil && json.Unmarshal(probe["speedtest_service"], &legacy) == nil && legacy == "python" {
 		probe["speedtest_service"] = json.RawMessage(`"fast"`) // the engine is gone; written back with the next save
 		raw, _ = json.Marshal(probe)
 	}

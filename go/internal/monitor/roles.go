@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"strings"
+	"sync"
 
 	"github.com/d1-m4ss/internet-health/internal/config"
 )
@@ -50,3 +51,6 @@ func New(m *Monitor) (*Monitor, error) {
 	}
 	return m, nil
 }
+
+// Locker is the lock RecordProbe holds for a whole cycle; settings updates take it too, so a threshold change and a cycle never interleave.
+func (m *Monitor) Locker() sync.Locker { return &m.mu }

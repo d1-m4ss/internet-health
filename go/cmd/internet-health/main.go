@@ -97,6 +97,7 @@ func serve(cfg config.Config) {
 			logger.Error("monitor: " + err.Error())
 			os.Exit(1)
 		}
+		mgr.Outer = mon.Locker()
 		cycle := &monitor.Cycle{Recorder: mon, Cfg: cfg, Pinger: probe.ICMP{T: th}, Resolver: probe.DNSClient{}, Clock: probe.SystemClock{}, Store: st, Health: hs}
 		if gw != "" {
 			logger.Info("Detected default gateway inside container: " + gw)

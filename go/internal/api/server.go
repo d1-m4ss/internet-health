@@ -1,9 +1,12 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -38,11 +41,14 @@ type Deps struct {
 
 // JSON writes v like Flask's jsonify (compact, keys sorted for maps, newline at the end).
 func JSON(w http.ResponseWriter, code int, v any) {
-	b, err := json.Marshal(v)
-	if err != nil {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false) // Flask does not escape < > &
+	if err := enc.Encode(v); err != nil {
 		http.Error(w, "encoding error", http.StatusInternalServerError)
 		return
 	}
+	b := asciiOnly(bytes.TrimRight(buf.Bytes(), "\n")) // ensure_ascii, like Flask
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	w.Write(append(b, '\n'))
@@ -122,6 +128,13 @@ func configView(d Deps) map[string]any {
 // werkzeugErrors answers unknown paths and wrong methods with the HTML pages Flask sends.
 func werkzeugErrors(mux *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for strings.Contains(r.URL.Path, "//") { // werkzeug merges slashes; Go would redirect
+			r.URL.Path = strings.ReplaceAll(r.URL.Path, "//", "/")
+		}
+		if r.URL.Path != path.Clean(r.URL.Path) && r.URL.Path != path.Clean(r.URL.Path)+"/" {
+			htmlError(w, 404, "Not Found", "The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.")
+			return
+		}
 		h, pattern := mux.Handler(r)
 		if pattern != "" {
 			mux.ServeHTTP(w, r) // sets the path values of the matched pattern
@@ -129,13 +142,35 @@ func werkzeugErrors(mux *http.ServeMux) http.Handler {
 		}
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, r)
+		if r.Method == http.MethodOptions && rec.Code == http.StatusMethodNotAllowed {
+			w.Header().Set("Allow", rec.Header().Get("Allow")+", OPTIONS")
+			w.WriteHeader(200)
+			return
+		}
 		if rec.Code == http.StatusMethodNotAllowed {
 			if allow := rec.Header().Get("Allow"); allow != "" {
-				w.Header().Set("Allow", allow)
+				w.Header().Set("Allow", allow+", OPTIONS")
 			}
 			htmlError(w, 405, "Method Not Allowed", "The method is not allowed for the requested URL.")
 			return
 		}
 		htmlError(w, 404, "Not Found", "The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.")
 	})
+}
+
+// asciiOnly writes every non-ASCII character as \uXXXX (non-ASCII can only occur inside JSON strings).
+func asciiOnly(b []byte) []byte {
+	var out bytes.Buffer
+	for _, r := range string(b) {
+		switch {
+		case r < 0x80:
+			out.WriteByte(byte(r))
+		case r < 0x10000:
+			fmt.Fprintf(&out, "\\u%04x", r)
+		default:
+			r -= 0x10000
+			fmt.Fprintf(&out, "\\u%04x\\u%04x", 0xd800+(r>>10), 0xdc00+(r&0x3ff))
+		}
+	}
+	return out.Bytes()
 }

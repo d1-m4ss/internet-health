@@ -23,8 +23,11 @@ func SameOrigin(r *http.Request) bool {
 		return false
 	}
 	if o := r.Header.Get("Origin"); o != "" {
+		if strings.HasPrefix(o, "//") { // urlsplit gives a netloc without a scheme
+			o = "http:" + o
+		}
 		u, err := url.Parse(o)
-		if err != nil || u.Host == "" || u.Scheme == "" || netloc(u) != r.Host {
+		if err != nil || u.Host == "" || u.Scheme == "" || netloc(u) != strings.TrimSuffix(r.Host, ":80") {
 			return false
 		}
 	}
@@ -33,10 +36,14 @@ func SameOrigin(r *http.Request) bool {
 
 // netloc is urlsplit(...).netloc: user info is kept.
 func netloc(u *url.URL) string {
-	if u.User != nil {
-		return u.User.String() + "@" + u.Host
+	host := u.Host
+	if u.Scheme == "http" {
+		host = strings.TrimSuffix(host, ":80") // werkzeug's request.host drops the default port
 	}
-	return u.Host
+	if u.User != nil {
+		return u.User.String() + "@" + host
+	}
+	return host
 }
 
 // etagMatches is the weak comparison of If-None-Match (a "*" matches anything).

@@ -389,3 +389,17 @@ func (r Row) pyJSON() string {
 	return fmt.Sprintf(`{"target": %s, "address": %s, "kind": %s, "ts": %d, "latency": %s, "jitter": %s, "loss": %s}`,
 		pyfmt.JSONString(r.Target), str(r.Address), pyfmt.JSONString(r.Kind), r.TS, num(r.Latency), num(r.Jitter), num(r.Loss))
 }
+
+// QueueMessage queues one notification of another subsystem (speedtests, WAN changes, turbo): the next free second at or
+// after ts is used, like Extension.queue. The text is cut like Python does: subject 120, description 240, message MaxMessage.
+func QueueMessage(st *store.Store, ts int64, level, subject, description, text string) error {
+	tx, err := st.W.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := queue(tx, ts, Message{Level: level, Subject: cut(subject, 120), Description: cut(description, 240), Text: cut(text, MaxMessage)}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

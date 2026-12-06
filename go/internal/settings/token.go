@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 )
 
 // LoadToken returns the persistent notification token (>= 32 characters), creating or repairing the file atomically.
@@ -14,8 +15,11 @@ func LoadToken(dataDir string) (string, error) {
 	path := filepath.Join(dataDir, "notify-token")
 	for i := 0; i < 3; i++ {
 		b, err := os.ReadFile(path)
-		if err == nil {
-			if t := strings.TrimSpace(string(b)); len(t) >= 32 {
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", err // like Python: an unreadable token file stops the start instead of being replaced
+		}
+		if err == nil && utf8.Valid(b) {
+			if t := strings.TrimSpace(string(b)); utf8.RuneCountInString(t) >= 32 {
 				return t, nil
 			}
 		}

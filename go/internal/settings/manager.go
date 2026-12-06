@@ -15,6 +15,8 @@ type Manager struct {
 	Prefs PrefsFile
 	Store *store.Store
 	Now   func() time.Time
+	// Outer is the lock the probe recorder holds while it reads the thresholds and writes a cycle (Extension.lock in Python).
+	Outer sync.Locker
 
 	mu sync.Mutex
 }
@@ -27,8 +29,7 @@ func NewManager(dir string, st *store.Store, now func() time.Time) *Manager {
 // UpdateAlert is update_settings: validates the patch, writes the merged file and resets the confirmation streaks when a
 // threshold or count changed (a switch alone never does).
 func (m *Manager) UpdateAlert(raw []byte) (Alert, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	defer m.lock()()
 	old := m.Alert.Effective() // a damaged file can always be repaired by a valid POST
 	merged, _, err := ParseAlertPatch(raw, old)
 	if err != nil {
@@ -47,8 +48,7 @@ func (m *Manager) UpdateAlert(raw []byte) (Alert, error) {
 
 // UpdatePrefs is update_prefs.
 func (m *Manager) UpdatePrefs(raw []byte) (Prefs, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	defer m.lock()()
 	old := m.Prefs.Effective()
 	merged, err := ParsePrefsPatch(raw, old)
 	if err != nil {
@@ -81,4 +81,17 @@ func (m *Manager) cleanupPath() string { return filepath.Join(m.Dir, "history-cl
 
 func cleanupState(dir string) map[string]any {
 	return ReadDoc(filepath.Join(dir, "history-cleanup.json")).M
+}
+
+func (m *Manager) lock() func() {
+	if m.Outer != nil {
+		m.Outer.Lock()
+	}
+	m.mu.Lock()
+	return func() {
+		m.mu.Unlock()
+		if m.Outer != nil {
+			m.Outer.Unlock()
+		}
+	}
 }
