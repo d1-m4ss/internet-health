@@ -272,6 +272,11 @@ func (s *Service) startLookupLocked() {
 	}
 	go func() {
 		defer s.looking.Store(false)
+		defer func() {
+			if r := recover(); r != nil {
+				slog.Error(fmt.Sprintf("Public IP lookup failed: %v", r))
+			}
+		}()
 		s.Refresh(context.Background())
 	}()
 }

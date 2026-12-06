@@ -33,7 +33,7 @@ const (
 	MaintenanceEvery = 600 * time.Second
 )
 
-var backupName = regexp.MustCompile(`^netprobe-\d{8}-\d{6}\.sqlite$`)
+var backupName = regexp.MustCompile(`^netprobe-\p{Nd}{8}-\p{Nd}{6}\.sqlite$`)
 
 // ValidName reports whether name is a backup file name (the Python regex, `$` also before a final newline).
 func ValidName(name string) bool {
@@ -61,6 +61,8 @@ type Service struct {
 	Prefs   func() settings.Prefs
 	// NoThreads keeps jobs from starting in the background (the contract harness).
 	NoThreads bool
+	// Locked runs fn under the settings lock (nil: no lock, tests and the CLI).
+	Locked func(fn func())
 
 	cleaning atomic.Bool
 	backupMu sync.Mutex
@@ -80,9 +82,9 @@ type BackupJob struct {
 
 // Backup is one file of the backup folder.
 type Backup struct {
+	Bytes int64  `json:"bytes"`
 	Name  string `json:"name"`
 	TS    int64  `json:"ts"`
-	Bytes int64  `json:"bytes"`
 }
 
 // DBBytes is db_bytes: the database and its write-ahead log.
@@ -163,23 +165,22 @@ func (s *Service) Cleanup(days int, dryRun bool) (*CleanupResult, error) {
 	}
 	res := &CleanupResult{Days: days, Cutoff: cutoff, DryRun: dryRun, Deleted: deleted, Total: total, BytesBefore: before, BytesAfter: s.DBBytes(), TS: now}
 	if !dryRun {
-		state := settings.ReadDoc(s.path("history-cleanup.json"))
-		last := settings.NewDoc()
-		last.Set("ts", res.TS)
-		last.Set("days", int64(days))
-		last.Set("total", res.Total)
-		last.Set("bytes_before", res.BytesBefore)
-		last.Set("bytes_after", res.BytesAfter)
-		state.Set("last", last)
-		if err := state.Write(s.path("history-cleanup.json")); err != nil {
-			return res, err
+		var werr error
+		s.locked(func() {
+			state := settings.ReadDoc(s.path("history-cleanup.json"))
+			last := settings.NewDoc()
+			last.Set("ts", res.TS)
+			last.Set("days", int64(days))
+			last.Set("total", res.Total)
+			last.Set("bytes_before", res.BytesBefore)
+			last.Set("bytes_after", res.BytesAfter)
+			state.Set("last", last)
+			werr = state.Write(s.path("history-cleanup.json"))
+		})
+		if werr != nil {
+			return res, werr
 		}
 		var parts []string
-		names := make([]string, 0, len(deleted))
-		for k := range deleted {
-			names = append(names, k)
-		}
-		sort.Strings(names)
 		for _, t := range cleanupTables {
 			if n, ok := deleted[t.name]; ok && n > 0 {
 				parts = append(parts, fmt.Sprintf("%s %d", t.name, n))
@@ -248,8 +249,18 @@ func (s *Service) Tick() (*CleanupResult, error) {
 	return nil, nil
 }
 
+func (s *Service) locked(fn func()) {
+	if s.Locked == nil {
+		fn()
+		return
+	}
+	s.Locked(fn)
+}
+
 func (s *Service) cleanupState() map[string]any {
-	return settings.ReadDoc(s.path("history-cleanup.json")).M
+	var m map[string]any
+	s.locked(func() { m = settings.ReadDoc(s.path("history-cleanup.json")).M })
+	return m
 }
 
 // Run is start_maintenance: checks every ten minutes whether the nightly cleanup is due.
@@ -304,7 +315,7 @@ func (s *Service) FreeBytes() *int64 {
 	if err := syscall.Statfs(s.DataDir, &st); err != nil {
 		return nil
 	}
-	v := int64(st.Bavail) * int64(st.Bsize)
+	v := int64(st.Bavail) * int64(frsize(&st))
 	return &v
 }
 

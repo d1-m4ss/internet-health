@@ -87,6 +87,7 @@ type Service struct {
 		kind               string
 		openID             *int64
 	}
+	Pending bool // an outage was left pending by the previous run
 	pending bool
 }
 
@@ -122,6 +123,9 @@ func (s *Service) ping(ctx context.Context, address string) bool {
 
 // Tick is turbo_tick: one round.
 func (s *Service) Tick(ctx context.Context) error {
+	if s.Pending {
+		s.pending, s.Pending = true, false
+	}
 	now := s.Now().Unix()
 	if !s.Alert().Turbo {
 		if s.st.openID != nil || s.st.fails != 0 || s.pending {

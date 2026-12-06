@@ -95,3 +95,9 @@ func (m *Manager) lock() func() {
 		}
 	}
 }
+
+// Locked runs fn under the same locks UpdatePrefs holds (for other writers of the cleanup state file).
+func (m *Manager) Locked(fn func()) {
+	defer m.lock()()
+	fn()
+}

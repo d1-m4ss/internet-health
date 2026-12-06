@@ -101,7 +101,7 @@ func serve(cfg config.Config) {
 	}
 	testMode := os.Getenv("NETPROBE_TEST_MODE") == "1"
 	wn := wan.New(st, dataDir, now, mgr.Prefs.Effective, mgr.Alert.Effective)
-	mt := &maint.Service{Store: st, DataDir: dataDir, Now: now, Loc: loc, Prefs: mgr.Prefs.Effective, NoThreads: testMode}
+	mt := &maint.Service{Store: st, DataDir: dataDir, Now: now, Loc: loc, Prefs: mgr.Prefs.Effective, NoThreads: testMode, Locked: mgr.Locked}
 	wn.NoThreads = testMode
 	var tb *turbo.Service
 	if !testMode { // the contract and scenario tests run without any background work
@@ -119,7 +119,7 @@ func serve(cfg config.Config) {
 		if len(hosts) == 0 {
 			logger.Warn("Turbo mode unavailable: no public IP among SITES or the DNS servers")
 		} else {
-			tb = &turbo.Service{Store: st, Mon: mon, Now: now, Alert: mgr.Alert.Effective, Pinger: probe.ICMP{T: th}, Router: router, Hosts: hosts}
+			tb = &turbo.Service{Pending: outagesPending(st), Store: st, Mon: mon, Now: now, Alert: mgr.Alert.Effective, Pinger: probe.ICMP{T: th}, Router: router, Hosts: hosts}
 			go tb.Run(nil)
 		}
 		go wn.Run(nil)
@@ -187,4 +187,10 @@ func cleanupCmd(cfg config.Config, args []string) int {
 	out, _ := json.MarshalIndent(res.Map(), "", "  ")
 	fmt.Println(string(out))
 	return 0
+}
+
+// outagesPending is turbo_pending at start-up: an outage left undecided by the previous run is decided after the next cycle.
+func outagesPending(st *store.Store) bool {
+	var one int
+	return st.R.QueryRow("SELECT 1 FROM np_outages WHERE status='pending'").Scan(&one) == nil
 }
