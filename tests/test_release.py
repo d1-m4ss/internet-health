@@ -14,7 +14,6 @@ sys.path.insert(0, str(ROOT / "tests"))
 spec = importlib.util.spec_from_file_location("release_script", ROOT / "scripts" / "release.py")
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
-import netprobe_extensions as npx  # noqa: E402
 
 SAMPLE = """# Changelog
 
@@ -37,26 +36,22 @@ First public version.
 
 class RepositoryStateTests(unittest.TestCase):
     def test_the_version_in_the_code_is_a_valid_one_and_is_what_the_api_reports(self):
-        self.assertRegex(npx.VERSION, r"^\d+\.\d+\.\d+(-dev)?$")
-        self.assertEqual(release.read_version(ROOT), npx.VERSION)
-        from flask import Flask
-        with tempfile.TemporaryDirectory() as tmp:
-            from fixture_db import make_database
-            make_database(Path(tmp) / "netprobe.sqlite")
-            app = Flask(__name__)
-            npx.install_routes(app, npx.Extension(str(Path(tmp) / "netprobe.sqlite"), tmp))
-            self.assertEqual(app.test_client().get("/api/about").get_json(), {"name": "Internet Health", "version": npx.VERSION})
+        version = release.read_version(ROOT)
+        self.assertRegex(version, r"^\d+\.\d+\.\d+(-dev)?$")
+        # the Go server reports exactly this constant (go/internal/api tests check /api/about against it)
+        self.assertIn("version.Version", (ROOT / "go" / "internal" / "api" / "server.go").read_text())
 
     def test_the_changelog_matches_the_version(self):
         text = (ROOT / "CHANGELOG.md").read_text()
         names = [name for name, _v, _d, _b in release.sections(text)]
         self.assertEqual(names.count("Unreleased"), 1, "exactly one Unreleased section")
         self.assertEqual(names[0], "Unreleased", "Unreleased comes first")
-        if npx.VERSION.endswith("-dev"):
+        VERSION = release.read_version(ROOT)
+        if VERSION.endswith("-dev"):
             newest = release.last_released(text)
-            self.assertTrue(newest is None or newest < release.parse(npx.VERSION), "the development version is above the last released one")
+            self.assertTrue(newest is None or newest < release.parse(VERSION), "the development version is above the last released one")
         else:
-            self.assertEqual(release.release_notes(text, npx.VERSION).strip() != "", True, "a released version has notes")
+            self.assertEqual(release.release_notes(text, VERSION).strip() != "", True, "a released version has notes")
 
     def test_the_page_footer_and_the_image_know_about_the_version(self):
         page = (ROOT / "src" / "index.html").read_text()
@@ -106,9 +101,10 @@ class ReleaseFlowTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        (self.root / "src").mkdir()
+        (self.root / "go" / "internal" / "version").mkdir(parents=True)
         (self.root / "tests").mkdir()
-        (self.root / "src" / "netprobe_extensions.py").write_text('import os\n\nVERSION = "0.3.0-dev"  # keep this comment\n\nX = 1\n')
+        (self.root / "go" / "internal" / "version" / "version.go").write_text('package version\n\nconst Version = "0.3.0-dev" // keep this comment\n\nconst X = 1\n')
+        (self.root / "go" / "go.mod").write_text("module example.com/x\n\ngo 1.21\n")
         (self.root / "CHANGELOG.md").write_text(SAMPLE)
         self.env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")
         for args in (["init", "-q", "-b", "main"], ["add", "."], ["commit", "-q", "-m", "start"]):
@@ -124,9 +120,9 @@ class ReleaseFlowTests(unittest.TestCase):
         self.assertEqual(len(plan), 4)
         self.assertEqual(self.git("log", "--format=%s", "-3"), "Start 0.3.1-dev\nRelease 0.3.0\nstart")
         self.assertEqual(self.git("tag", "--list"), "v0.3.0")
-        self.assertEqual(self.git("show", "v0.3.0:src/netprobe_extensions.py").splitlines()[2], 'VERSION = "0.3.0"  # keep this comment')
+        self.assertEqual(self.git("show", "v0.3.0:go/internal/version/version.go").splitlines()[2], 'const Version = "0.3.0" // keep this comment')
         self.assertEqual(release.read_version(self.root), "0.3.1-dev")
-        self.assertIn("keep this comment", (self.root / "src" / "netprobe_extensions.py").read_text())
+        self.assertIn("keep this comment", (self.root / "go" / "internal" / "version" / "version.go").read_text())
         changelog = (self.root / "CHANGELOG.md").read_text()
         self.assertIn("## Unreleased\n\n## 0.3.0 — 2026-03-04", changelog)
         self.assertEqual(self.git("status", "--porcelain"), "")
@@ -153,16 +149,16 @@ class ReleaseFlowTests(unittest.TestCase):
             release.release("0.3.0", self.root, run_tests=False)
 
     def test_failing_tests_stop_the_release(self):
-        (self.root / "tests" / "test_fail.py").write_text("import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.fail('no')\n")
+        (self.root / "go" / "internal" / "version" / "fail_test.go").write_text('package version\n\nimport "testing"\n\nfunc TestX(t *testing.T) { t.Fatal("no") }\n')
         self.git("add", ".")
         self.git("commit", "-q", "-m", "failing test")
-        with self.assertRaisesRegex(release.ReleaseError, "unit tests fail"):
+        with self.assertRaisesRegex(release.ReleaseError, "Go tests fail"):
             release.release("0.3.0", self.root, run_tests=True)
         self.assertEqual(self.git("tag", "--list"), "")
         self.assertEqual(release.read_version(self.root), "0.3.0-dev")
 
     def test_check_tag_rejects_a_mismatch(self):
-        for tag, message in (("0.3.0", "must look like"), ("v0.3.0", "VERSION = 0.3.0-dev"), ("v0.3.0-rc1", "must look like")):
+        for tag, message in (("0.3.0", "must look like"), ("v0.3.0", "Version = 0.3.0-dev"), ("v0.3.0-rc1", "must look like")):
             with self.assertRaisesRegex(release.ReleaseError, message):
                 release.check_tag(tag, self.root)
 

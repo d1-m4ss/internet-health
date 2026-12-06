@@ -142,8 +142,8 @@ Treat the folder and its copies as private: they hold your history, your externa
 
 ## Building from source
 
-`docker build -t internet-health:dev .` in a clone of the repository (the base image is pinned by digest, the packages by `requirements.txt`), then
-use `internet-health:dev` as the image. The tests need only `pip install -r requirements.txt`: `python -m unittest discover -s tests`.
+`docker build -t internet-health:dev .` in a clone of the repository (the build image is pinned by digest, the Go modules by `go.sum`), then
+use `internet-health:dev` as the image. The tests need only Go: `cd go && go test ./...`.
 
 ## Troubleshooting
 

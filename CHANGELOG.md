@@ -5,6 +5,10 @@ The project is called **Internet Health** (formerly “Internet Pulse” in 1.0.
 
 ## Unreleased
 
+- **The server is now one static Go program (2.0.0).** The image is built `FROM scratch` (about 20 MB instead of 142 MB) and the container needs several times less memory
+  (a few MiB at rest instead of about 90 MiB). Nothing changes for you: the same image name, port, `/data` folder, environment variables (`PUID`/`PGID`, `PROBE_INTERVAL`, `SITES`,
+  `ROUTER_IP` …), the same database and settings files, the same web page and API; going back to 1.5.1 on the same `/data` works. `GUNICORN_*` variables no longer do anything.
+
 ## 1.5.1 — 2026-11-14
 
 - The database now runs in SQLite WAL mode with `synchronous=NORMAL`: a write appends to one log instead of writing a rollback journal and the database file with two

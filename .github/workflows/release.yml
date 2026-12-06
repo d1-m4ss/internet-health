@@ -24,8 +24,17 @@ jobs:
 
       - name: The tag, the version in the code and the CHANGELOG agree
         run: python scripts/release.py check-tag "$GITHUB_REF_NAME"
-      - name: Unit and integration tests
-        run: python -m unittest discover -s tests -q
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go/go.mod
+      - name: Go vet and tests (race detector)
+        run: cd go && go vet ./... && go test -race -count=1 ./...
+      - name: Contract - the Go binary against the Python app
+        run: |
+          (cd go && CGO_ENABLED=0 go build -o bin/internet-health ./cmd/internet-health)
+          python tests/contract/compare.py
+      - name: Release script tests
+        run: python -m unittest tests.test_release -q
 
       - name: Build the image
         run: |
@@ -35,8 +44,8 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           docker build --build-arg VERSION="$VERSION" --build-arg REVISION="$GITHUB_SHA" \
             -t "$IMAGE:$VERSION" -t "$IMAGE:${VERSION%.*}" -t "$IMAGE:latest" .
-      - name: Smoke test (starts the image on an empty data folder)
-        run: bash scripts/smoke-image.sh "$IMAGE:$VERSION"
+      - name: Smoke test (empty data folder, then the 1.5.1 image on the same data: the rollback path)
+        run: bash scripts/smoke-image.sh "$IMAGE:$VERSION" --rollback ghcr.io/d1-m4ss/internet-health:1.5.1
 
       - name: Publish the image (X.Y.Z, X.Y and latest)
         run: |

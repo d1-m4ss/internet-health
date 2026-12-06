@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Release helper for Internet Health (versions follow https://semver.org).
 
-  release.py version                  print the version in the code (src/netprobe_extensions.py)
+  release.py version                  print the version in the code (go/internal/version/version.go)
   release.py notes 1.0.0              print the CHANGELOG section of a released version (the GitHub Release text)
   release.py check-tag v1.0.0         exit 1 unless the tag matches the code's version and the CHANGELOG has its section
   release.py release 1.0.0 [--dry-run] [--no-tests] [--date YYYY-MM-DD]
         sets the version, turns "## Unreleased" of the CHANGELOG into "## 1.0.0 - date", commits "Release 1.0.0", tags v1.0.0,
         then starts the next development version (1.0.1-dev) in a second commit. Nothing is pushed: it prints the command.
 
-The version lives in one place, `VERSION` in src/netprobe_extensions.py (the three files are all that runs in the container), and is shown
+The version lives in one place, `const Version` in go/internal/version/version.go, and is shown
 by GET /api/about and in the page footer. Publishing the container image is done by .github/workflows/release.yml when a tag v* is pushed.
 """
 import argparse
@@ -20,9 +20,9 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-CODE = Path("src/netprobe_extensions.py")
+CODE = Path("go/internal/version/version.go")
 CHANGELOG = Path("CHANGELOG.md")
-VERSION_LINE = re.compile(r'^(VERSION = ")([^"]+)(")', re.M)
+VERSION_LINE = re.compile(r'^(const Version = ")([^"]+)(")', re.M)
 RELEASE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 DEV = re.compile(r"^(\d+)\.(\d+)\.(\d+)-dev$")
 HEADING = re.compile(r"^## (Unreleased|(\d+\.\d+\.\d+))(?: [—-] (\d{4}-\d{2}-\d{2}))?[ \t]*$", re.M)
@@ -42,7 +42,7 @@ def parse(version):
 def read_version(root=ROOT):
     found = VERSION_LINE.search((Path(root) / CODE).read_text())
     if not found:
-        raise ReleaseError("no VERSION = \"...\" line in %s" % CODE)
+        raise ReleaseError("no const Version = \"...\" line in %s" % CODE)
     parse(found.group(2))
     return found.group(2)
 
@@ -107,7 +107,7 @@ def check_tag(tag, root=ROOT):
         raise ReleaseError("tag %r must look like v1.2.3" % tag)
     version = tag[1:]
     if read_version(root) != version:
-        raise ReleaseError("the code says VERSION = %s but the tag is %s: run scripts/release.py release %s" % (read_version(root), tag, version))
+        raise ReleaseError("the code says Version = %s but the tag is %s: run scripts/release.py release %s" % (read_version(root), tag, version))
     release_notes((Path(root) / CHANGELOG).read_text(), version)
     return version
 
@@ -132,10 +132,10 @@ def release(version, root=ROOT, dry_run=False, run_tests=True, day=None):
     if dry_run:
         return plan
     if run_tests:
-        done = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"], cwd=root, capture_output=True, text=True)
+        done = subprocess.run(["go", "test", "-count=1", "./..."], cwd=root / "go", capture_output=True, text=True)
         if done.returncode:
             sys.stderr.write((done.stdout + done.stderr)[-3000:])
-            raise ReleaseError("the unit tests fail: not releasing")
+            raise ReleaseError("the Go tests fail: not releasing")
     write_version(version, root)
     (root / CHANGELOG).write_text(new_changelog)
     git(root, "add", str(CODE), str(CHANGELOG))
