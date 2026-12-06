@@ -37,6 +37,43 @@ def fetch(port, path):
         return exc.code, dict(exc.headers), exc.read()
 
 
+class FakeTelegram:
+    """api.telegram.org stand-in: the token in the URL chooses the answer; every request is recorded."""
+
+    def __init__(self):
+        import http.server
+        import threading
+        outer = self
+        self.requests = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                path = self.path
+                outer.requests.append((path, body, self.headers.get("Content-Type")))
+                if "REFUSE" in path:
+                    code, out = 400, {"ok": False, "error_code": 400, "description": "Bad Request: chat not found " + path.split("/")[1][3:]}
+                elif "RATELIMIT" in path:
+                    code, out = 429, {"ok": False, "description": "Too Many Requests: retry after 17", "parameters": {"retry_after": 17}}
+                elif "NODETAIL" in path:
+                    code, out = 500, None
+                else:
+                    code, out = 200, {"ok": True, "result": {}}
+                self.send_response_only(code)
+                self.send_header("Content-Type", "application/json")
+                data = b"oops" if out is None else json.dumps(out).encode()
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = "http://127.0.0.1:%d" % self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+
 def request(port, step, key):
     headers = {"Accept-Encoding": "identity"}
     for k, v in step.get("hdr", {}).items():
@@ -60,7 +97,7 @@ def request(port, step, key):
         return exc.code, dict(exc.headers), exc.read()
 
 
-STATE_FILES = ("alert-settings.json", "netprobe-prefs.json")
+STATE_FILES = ("alert-settings.json", "netprobe-prefs.json", "telegram.json", "telegram-state.json")
 
 
 def run_posts(args, tmp, top, anywhere):
@@ -75,7 +112,7 @@ def run_posts(args, tmp, top, anywhere):
         if not problem and py[2] != go[2] and py[1].get("Content-Type", "").startswith("text/html"):
             problem = "html body differs:\n  python: %r\n  go:     %r" % (py[2][:300], go[2][:300])
         if not problem:
-            for path in ("/api/settings", "/api/prefs"):
+            for path in ("/api/settings", "/api/prefs", "/api/telegram"):
                 problem = compare_one(path, fetch(args.py_port, path), fetch(args.go_port, path), top, anywhere)
                 if problem:
                     problem = "state after the step, %s: %s" % (path, problem)
@@ -92,6 +129,8 @@ def run_posts(args, tmp, top, anywhere):
                         problem = "%s differs: %s vs %s" % (name, a.read_text(), b.read_text())
                 if problem:
                     break
+        if not problem and args.fakes["py"].requests != args.fakes["go"].requests:
+            problem = "requests to the Telegram API differ:\n  python: %r\n  go:     %r" % (args.fakes["py"].requests[-3:], args.fakes["go"].requests[-3:])
         label = "step %d %s %s %s" % (i, step["m"], step["path"], json.dumps(step.get("body", step.get("raw")))[:80])
         if problem:
             bad += 1
@@ -201,14 +240,18 @@ def main():
         for name in ("py", "go"):
             d = tmp / name
             shutil.copytree(base, d)
+        fakes = {"py": FakeTelegram(), "go": FakeTelegram()}
+        args.fakes = fakes
         env_base = {"PATH": "/usr/bin:/bin", "HOME": str(tmp), "APP_TIMEZONE": "UTC"}
         for name in ("py", "go"):
             (tmp / name / "netprobe.sqlite-wal").unlink(missing_ok=True)
         procs.append(subprocess.Popen([PY, str(HERE / "py_server.py"), "--db", str(tmp / "py/netprobe.sqlite"),
-                                       "--port", str(args.py_port), "--now", str(NOW)], env=env_base,
+                                       "--port", str(args.py_port), "--now", str(NOW)],
+                                      env=dict(env_base, NETPROBE_TELEGRAM_API=fakes["py"].url),
                                       stdout=subprocess.DEVNULL, stderr=open(tmp / "py.err", "wb")))
         env_go = dict(env_base, WEB_PORT=str(args.go_port), DB_PATH=str(tmp / "go/netprobe.sqlite"),
-                      NETPROBE_TEST_MODE="1", NETPROBE_FAKE_NOW=str(NOW))
+                      NETPROBE_TEST_MODE="1", NETPROBE_FAKE_NOW=str(NOW),
+                      NETPROBE_TELEGRAM_API=fakes["go"].url)
         procs.append(subprocess.Popen([args.go_bin], env=env_go, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         wait_up(args.py_port, procs[0], "python")
         wait_up(args.go_port, procs[1], "go")

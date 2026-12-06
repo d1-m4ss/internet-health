@@ -20,6 +20,7 @@ import (
 	"github.com/d1-m4ss/internet-health/internal/probe"
 	"github.com/d1-m4ss/internet-health/internal/settings"
 	"github.com/d1-m4ss/internet-health/internal/store"
+	"github.com/d1-m4ss/internet-health/internal/telegram"
 )
 
 func main() {
@@ -104,9 +105,19 @@ func serve(cfg config.Config) {
 		}
 		go cycle.Loop(context.Background(), gw, nil)
 	}
+	tg := telegram.New(dataDir, st, now, mgr.Alert.Effective, os.LookupEnv)
+	if v := os.Getenv("NETPROBE_TELEGRAM_API"); v != "" && os.Getenv("NETPROBE_TEST_MODE") == "1" {
+		tg.APIBase = v
+	}
+	if os.Getenv("NETPROBE_TEST_MODE") != "1" {
+		tg.Background = true
+		if c := tg.Config(); c.Enabled && c.Ready {
+			tg.Start()
+		}
+	}
 	h := api.New(api.Deps{Config: cfg, Health: hs, Logs: buf, Gateway: probe.DefaultGateway, Now: now, Store: st,
 		History:  &history.Reader{Store: st, Now: func() int64 { return now().Unix() }},
-		Settings: mgr, Token: token, ProcessStartedAt: now().Unix()})
+		Settings: mgr, Telegram: tg, Token: token, ProcessStartedAt: now().Unix()})
 	srv := &http.Server{Addr: fmt.Sprintf("0.0.0.0:%d", cfg.WebPort), Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	if err := srv.ListenAndServe(); err != nil {
 		logger.Error("server stopped: " + err.Error())

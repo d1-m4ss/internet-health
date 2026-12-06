@@ -33,6 +33,9 @@ def main():
     threading.Thread.start = lambda self: None
     time.time = lambda: float(args.now)
     import app  # noqa: E402
+    if os.environ.get("NETPROBE_TELEGRAM_API"):
+        import netprobe_extensions
+        netprobe_extensions.TELEGRAM_API = os.environ["NETPROBE_TELEGRAM_API"]
     if app.custom_extension is None:
         raise SystemExit("the extension failed to start (see the log above)")
     app.custom_extension.clock = time.time

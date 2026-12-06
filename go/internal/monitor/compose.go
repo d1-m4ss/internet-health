@@ -20,7 +20,7 @@ const (
 	FlapLongWin = 6 * 3600
 	FlapLongMax = 8
 	FlapQuiet   = 1800
-	newline     = `\n` // the two characters backslash + n: Unraid agents split messages on them
+	Newline     = `\n` // the two characters backslash + n: Unraid agents split messages on them
 	timeFormat  = "15:04, 02.01.2006 MST"
 )
 
@@ -427,7 +427,7 @@ func (m *Monitor) compose(changes []Change, states []TargetState, ts int64) Mess
 	lines = append(lines, "", "Time: "+time.Unix(ts, 0).In(time.Local).Format(timeFormat))
 	var kept []string
 	for i, line := range lines {
-		joined := strings.Join(append(append([]string{}, kept...), line), newline)
+		joined := strings.Join(append(append([]string{}, kept...), line), Newline)
 		if utf8.RuneCountInString(joined) > MaxMessage-60 {
 			kept = append(kept, fmt.Sprintf("... and %d more lines (see the Internet Health event log)", len(lines)-i))
 			break
@@ -439,5 +439,5 @@ func (m *Monitor) compose(changes []Change, states []TargetState, ts int64) Mess
 		desc += ". " + hint
 	}
 	return Message{Level: level, Subject: cut(fmt.Sprintf("%s Internet Health: %s", icon, title), 120),
-		Description: cut(desc, 240), Text: strings.Join(kept, newline)}
+		Description: cut(desc, 240), Text: strings.Join(kept, Newline)}
 }

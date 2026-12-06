@@ -1,8 +1,6 @@
 package settings
 
 import (
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -61,9 +59,9 @@ func (m *Manager) UpdatePrefs(raw []byte) (Prefs, error) {
 	}
 	if merged.HistoryRetentionDays != old.HistoryRetentionDays {
 		// the first deletion waits for the next quiet night: switching the option on never deletes at once
-		state := m.CleanupState()
-		state["armed_at"] = json.Number(formatInt(m.Now().Unix()))
-		if err := m.writeCleanup(state); err != nil {
+		state := ReadDoc(m.cleanupPath())
+		state.Set("armed_at", m.Now().Unix())
+		if err := state.Write(m.cleanupPath()); err != nil {
 			return merged, err
 		}
 	}
@@ -76,29 +74,11 @@ func (m *Manager) UpdatePrefs(raw []byte) (Prefs, error) {
 	return merged, nil
 }
 
-func formatInt(n int64) string { b, _ := json.Marshal(n); return string(b) }
-
 // CleanupState is cleanup_state().
 func (m *Manager) CleanupState() map[string]any { return cleanupState(m.Dir) }
 
-func (m *Manager) writeCleanup(state map[string]any) error {
-	b, err := json.MarshalIndent(state, "", "  ")
-	if err != nil {
-		return err
-	}
-	return WriteFileAtomic(filepath.Join(m.Dir, "history-cleanup.json"), append(b, '\n'), 0o600)
-}
+func (m *Manager) cleanupPath() string { return filepath.Join(m.Dir, "history-cleanup.json") }
 
 func cleanupState(dir string) map[string]any {
-	raw, err := os.ReadFile(filepath.Join(dir, "history-cleanup.json"))
-	if err != nil {
-		return map[string]any{}
-	}
-	var out map[string]any
-	d := json.NewDecoder(bytesReader(raw))
-	d.UseNumber()
-	if d.Decode(&out) != nil || out == nil {
-		return map[string]any{}
-	}
-	return out
+	return ReadDoc(filepath.Join(dir, "history-cleanup.json")).M
 }

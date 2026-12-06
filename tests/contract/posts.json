@@ -700,5 +700,356 @@
 "path": "/api/settings",
 "hdr": {},
 "ct": null
+},
+{
+"m": "GET",
+"path": "/api/telegram",
+"hdr": {},
+"ct": null
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"enabled": true
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"token": "bad"
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"chat_id": "x"
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"token": "123456789:AAH-test_token_value_0123456789abc",
+"chat_id": "@my_channel"
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"chat_id": "-1001234567890"
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"token": "  123456789:AAH-test_token_value_0123456789abc  "
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"enabled": "yes"
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"clear": false
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"token": 5
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"zzz": 1
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"raw": "[]"
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"raw": "{bad"
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "text/plain",
+"body": {
+"enabled": true
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {},
+"ct": "application/json",
+"body": {
+"enabled": true
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"enabled": true
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"enabled": false
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"enabled": true
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram/test",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {}
+},
+{
+"m": "POST",
+"path": "/api/telegram/test",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"token": "123456789:REFUSE_token_value_0123456789",
+"chat_id": "-1001234567890"
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram/test",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"token": "123456789:RATELIMIT_token_value_01234567"
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram/test",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"token": "123456789:NODETAIL_token_value_012345678"
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram/test",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"token": "bad"
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram/test",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"x": 1
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram/test",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"token": 1
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram/test",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"raw": "[1]"
+},
+{
+"m": "POST",
+"path": "/api/telegram/test",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"raw": "nope"
+},
+{
+"m": "POST",
+"path": "/api/telegram/test",
+"hdr": {},
+"ct": "application/json",
+"body": {}
+},
+{
+"m": "POST",
+"path": "/api/telegram/test",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"chat_id": " -100123 "
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram/test",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"token": "  ",
+"chat_id": ""
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"clear": true
+}
+},
+{
+"m": "POST",
+"path": "/api/telegram/test",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {}
+},
+{
+"m": "POST",
+"path": "/api/telegram",
+"hdr": {
+"X-NetProbe-Request": "settings"
+},
+"ct": "application/json",
+"body": {
+"token": "123456789:AAH-test_token_value_0123456789abc",
+"chat_id": "-1001234567890",
+"enabled": true
+}
+},
+{
+"m": "GET",
+"path": "/api/telegram",
+"hdr": {},
+"ct": null
 }
 ]
