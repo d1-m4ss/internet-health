@@ -27,6 +27,10 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go/go.mod
+      - name: Embed the page (go/internal/web/index.html is a git-ignored copy of src/index.html)
+        run: cp src/index.html go/internal/web/index.html
+      - name: Copy the page into the Go sources (the copy is not in git)
+        run: cd go && make sync-web
       - name: Go vet and tests (race detector)
         run: cd go && go vet ./... && go test -race -count=1 ./...
       - name: Contract - the Go binary against the Python app
