@@ -5,6 +5,9 @@ The project is called **Internet Health** (formerly “Internet Pulse” in 1.0.
 
 ## Unreleased
 
+- Maintainers: the Python server of 1.x, its tests, the contract harness and `requirements.txt` are removed from `main` (they stay in the history up to the tag `v2.0.2`);
+  CI no longer needs Python packages; Dependabot now watches the Go modules. The README shows the memory and image-size comparison. No change for users.
+
 ## 2.0.2 — 2026-12-06
 
 - This is the Go release (see 2.0.0 below). The `v2.0.0` and `v2.0.1` tags were pushed with publish workflows that failed (a colon in a step name; the git-ignored embedded page missing on a clean checkout), so

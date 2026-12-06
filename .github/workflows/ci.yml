@@ -10,20 +10,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: pip
-      - run: pip install -r requirements.txt
-
       - name: Shell syntax
         run: bash -n src/netprobe-unraid-notify.sh && bash -n scripts/smoke-image.sh && bash -n unraid-plugin/install.sh && bash -n unraid-plugin/remove.sh
 
-      - name: Unit and integration tests
-        run: python -m unittest discover -s tests -v
-
-      - name: Network-failure simulator (real probe loop, bridge and queue; nothing leaves the machine)
-        run: python tests/simulate_network.py
+      - name: Release script, Unraid plugin and notification bridge tests
+        run: python3 -m unittest discover -s tests -v
 
       - uses: actions/setup-node@v7
         with:
@@ -43,21 +34,12 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go/go.mod
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: pip
-      - run: pip install -r requirements.txt
-      - name: Embed the page (go/internal/web/index.html is a git-ignored copy of src/index.html)
-        run: cp src/index.html go/internal/web/index.html
       - name: Copy the page into the Go sources (the copy is not in git)
         run: cd go && make sync-web
       - name: Vet and tests (race detector)
+        env:
+          PYTHON: python3   # one Go test builds a database with tests/fixture_db.py (standard library only)
         run: cd go && go vet ./... && go test -race -count=1 ./...
-      - name: Contract - the Go binary against the Python app on copies of one database
-        run: |
-          (cd go && CGO_ENABLED=0 go build -o bin/internet-health ./cmd/internet-health)
-          python tests/contract/compare.py
       - uses: actions/setup-node@v7
         with:
           node-version: 24

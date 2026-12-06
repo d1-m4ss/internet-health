@@ -1,7 +1,7 @@
 MIT License
 
 Copyright (c) 2026 Dmytro Stadnik
-(src/app.py and upstream/app.py are derived from NetProbe_Python, Copyright (c) 2025-2026 Brandon Martino, MIT;
+(upstream/app.py is a file from NetProbe_Python, Copyright (c) 2025-2026 Brandon Martino, MIT; the program in go/ is a port of the application derived from it;
 see THIRD_PARTY_NOTICES.md)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

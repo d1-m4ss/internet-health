@@ -1,8 +1,8 @@
-# Weekly pull requests for newer Python packages, the pinned base image digest and the GitHub actions.
+# Weekly pull requests for newer Go modules, the pinned base image digest and the GitHub actions.
 version: 2
 updates:
-  - package-ecosystem: pip
-    directory: /
+  - package-ecosystem: gomod
+    directory: /go
     schedule:
       interval: weekly
   - package-ecosystem: docker

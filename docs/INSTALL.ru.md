@@ -142,8 +142,8 @@ data/
 
 ## Сборка из исходников
 
-`docker build -t internet-health:dev .` в клоне репозитория (базовый образ закреплён по digest, пакеты — в `requirements.txt`), затем используйте образ
-`internet-health:dev`. Тестам нужен только `pip install -r requirements.txt`: `python -m unittest discover -s tests`.
+`docker build -t internet-health:dev .` в клоне репозитория (базовый образ закреплён по digest, модули Go — в `go.sum`), затем используйте образ
+`internet-health:dev`. Тесты Go: `cd go && make test`.
 
 ## Если что-то не так
 

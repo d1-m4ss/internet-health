@@ -39,7 +39,7 @@ The headline is derived from the **current state of all targets**, not just from
 A DNS server counts as silent only if **no** query got a reply (NXDOMAIN/NODATA prove it is alive; timeouts and
 SERVFAIL/REFUSED do not).
 
-## Example (from `tests/simulate_network.py -v`)
+## Example (from the scenario tests, `go/internal/monitor`)
 
 ```
 [alert] 🔴 Internet Health: No internet
