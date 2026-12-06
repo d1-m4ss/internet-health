@@ -4,7 +4,8 @@
   "private": true,
   "description": "Browser tests for the Internet Health UI",
   "scripts": {
-    "test:ui": "node tests/test_ui.cjs"
+    "test:ui": "node tests/test_ui.cjs",
+    "test:ui:go": "sh tests/run_go_live.sh"
   },
   "devDependencies": {
     "playwright": "^1.50.0"

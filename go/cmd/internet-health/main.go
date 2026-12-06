@@ -101,7 +101,7 @@ func serve(cfg config.Config) {
 	}
 	testMode := os.Getenv("NETPROBE_TEST_MODE") == "1"
 	wn := wan.New(st, dataDir, now, mgr.Prefs.Effective, mgr.Alert.Effective)
-	mt := &maint.Service{Store: st, DataDir: dataDir, Now: now, Loc: loc, Prefs: mgr.Prefs.Effective, NoThreads: testMode, Locked: mgr.Locked}
+	mt := &maint.Service{Store: st, DataDir: dataDir, Now: now, Loc: loc, Prefs: mgr.Prefs.Effective, Locked: mgr.Locked}
 	wn.NoThreads = testMode
 	var tb *turbo.Service
 	if !testMode { // the contract and scenario tests run without any background work
