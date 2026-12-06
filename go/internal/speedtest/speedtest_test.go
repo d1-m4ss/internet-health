@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -360,5 +362,29 @@ func TestDueFollowsTheSchedule(t *testing.T) {
 	}
 	if d := s.Due(now, now-7*3600); d == nil || !*d {
 		t.Fatal("interval elapsed")
+	}
+}
+
+func TestLatencyTimesOutOnSilentServer(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			defer c.Close()
+		}
+	}()
+	p := DefaultParams()
+	p.Timeout = 300 * time.Millisecond
+	u, _ := url.Parse("http://" + ln.Addr().String())
+	start := time.Now()
+	if _, _, err := p.Latency(context.Background(), u, 3); err == nil || time.Since(start) > 3*time.Second {
+		t.Fatalf("err=%v after %v", err, time.Since(start))
 	}
 }

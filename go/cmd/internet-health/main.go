@@ -130,7 +130,16 @@ func serve(cfg config.Config) {
 		} else {
 			logger.Warn("No default gateway detected via ip route")
 		}
-		go cycle.Loop(context.Background(), gw, func() { go sp.RunIfDue(context.Background()) })
+		go cycle.Loop(context.Background(), gw, func() {
+			go func() {
+				defer func() {
+					if r := recover(); r != nil {
+						logger.Error(fmt.Sprintf("Scheduled speedtest failed: %v", r))
+					}
+				}()
+				sp.RunIfDue(context.Background())
+			}()
+		})
 	}
 	tg := telegram.New(dataDir, st, now, mgr.Alert.Effective, os.LookupEnv)
 	if v := os.Getenv("NETPROBE_TELEGRAM_API"); v != "" && os.Getenv("NETPROBE_TEST_MODE") == "1" {

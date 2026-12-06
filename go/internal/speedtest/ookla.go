@@ -18,6 +18,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -200,6 +201,9 @@ func RunOokla(ctx context.Context, binary string, timeout time.Duration) (Normal
 		if e, ok := err.(*exec.ExitError); ok {
 			exitErr = e
 			code = e.ExitCode()
+			if ws, ok := e.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+				code = -int(ws.Signal()) // Python reports the signal as a negative code
+			}
 		} else {
 			return Normalized{}, errf("The Ookla Speedtest CLI could not be started: %v", err)
 		}

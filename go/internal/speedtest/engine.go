@@ -253,12 +253,15 @@ func (p Params) Latency(ctx context.Context, u *url.URL, rounds int) (float64, *
 	var times []float64
 	for i := 0; i < rounds; i++ {
 		start := time.Now()
-		resp, err := p.request(ctx, tr, http.MethodGet, u, reqPath(u, 0, true, false), nil, "")
+		rctx, cancel := context.WithTimeout(ctx, p.Timeout) // Python: 12 s socket timeout
+		resp, err := p.request(rctx, tr, http.MethodGet, u, reqPath(u, 0, true, false), nil, "")
 		if err != nil {
+			cancel()
 			return 0, nil, unwrap(err)
 		}
 		io.Copy(io.Discard, resp.Body)
 		resp.Body.Close()
+		cancel()
 		if resp.StatusCode >= 400 {
 			return 0, nil, errf("%s server answered HTTP %d", label(u), resp.StatusCode)
 		}
@@ -423,7 +426,10 @@ func (p Params) Download(ctx context.Context, urls []*url.URL, seconds, warmup f
 						n, err := resp.Body.Read(buf)
 						counter.Add(int64(n))
 						if err != nil {
-							return nil // EOF (or the deadline context): the next request opens a new connection
+							if err == io.EOF || ctx.Err() != nil || !time.Now().Before(deadline) {
+								return nil // end of this response (or the deadline): the next request opens a new connection
+							}
+							return unwrap(err)
 						}
 					}
 					return nil
@@ -534,6 +540,8 @@ var coloRe = regexp.MustCompile(`^[A-Za-z]{3,4}$`)
 func (p Params) colo(ctx context.Context, u *url.URL) *string {
 	tr := newTransport(true)
 	defer tr.CloseIdleConnections()
+	ctx, cancel := context.WithTimeout(ctx, p.Timeout)
+	defer cancel()
 	resp, err := p.request(ctx, tr, http.MethodGet, u, reqPath(u, 0, true, false), nil, "")
 	if err != nil {
 		return nil

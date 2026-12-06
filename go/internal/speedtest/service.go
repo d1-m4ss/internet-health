@@ -177,7 +177,7 @@ func deref(s *string) string {
 }
 
 func finiteP(v *float64) any {
-	if v == nil || v != v || *v > 1.7976931348623157e308 || *v < -1.7976931348623157e308 {
+	if v == nil || *v != *v || *v > 1.7976931348623157e308 || *v < -1.7976931348623157e308 {
 		return nil
 	}
 	return *v
@@ -208,6 +208,17 @@ func (s *Service) StartJob(requested *string) bool {
 }
 
 func (s *Service) jobMain(requested *string) {
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Error(fmt.Sprintf("Speedtest job panicked: %v", r))
+			now := s.Now().Unix()
+			msg := fmt.Sprintf("%v", r)
+			s.jobMu.Lock()
+			s.job.Running, s.job.FinishedAt, s.job.Error = false, &now, &msg
+			s.jobMu.Unlock()
+			s.running.Store(false)
+		}
+	}()
 	res, err := s.RunInternal(context.Background(), requested)
 	var outcome Job
 	if err != nil {

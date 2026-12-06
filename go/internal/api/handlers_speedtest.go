@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -49,7 +50,7 @@ func (d Deps) registerSpeedtest(mux *http.ServeMux) {
 			JSON(w, 202, map[string]any{"success": true, "started": true})
 			return
 		}
-		res, err := sp.RunInternal(r.Context(), backend)
+		res, err := sp.RunInternal(context.Background(), backend) // Python runs the whole test whatever the client does
 		if err != nil {
 			msg := strings.TrimSpace(err.Error())
 			if msg == "" {
